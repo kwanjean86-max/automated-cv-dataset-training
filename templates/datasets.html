@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dataset Studio — Capture Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('menu') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>Dataset Studio — object detection</p>
+      </div>
+    </a>
+  </div>
+  <a class="btn btn--ghost" href="{{ url_for('menu') }}">← Back to menu</a>
+</header>
+
+<main class="ds-layout">
+  <section class="panel ds-create">
+    <h2 class="panel-title">Create a dataset</h2>
+    <label class="field">
+      <span>Dataset name</span>
+      <input type="text" id="dsName" placeholder="e.g. hand_tools" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">
+      <span>Classes (comma-separated)</span>
+      <input type="text" id="dsClasses" placeholder="e.g. hammer, wrench, screwdriver" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="field-hint" id="dsCreateHint">Each class gets its own label used for detection.</p>
+    <button class="btn btn--rec" id="btnCreateDataset" type="button">Create dataset</button>
+  </section>
+
+  <section class="ds-list">
+    <h2 class="panel-title">Your datasets</h2>
+    <div class="ds-grid" id="dsGrid">
+      <p class="clip-log-empty" id="dsEmpty">No datasets yet — create one to get started.</p>
+    </div>
+  </section>
+</main>
+
+<script src="{{ url_for('static', filename='datasets_list.js') }}"></script>
+</body>
+</html>

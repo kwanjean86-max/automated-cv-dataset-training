@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capture Studio — Webcam Recorder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('menu') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>Training — new fish behavior (video)</p>
+      </div>
+    </a>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-status" id="cameraStatus">
+      <span class="dot dot--off"></span> Camera off
+    </div>
+    <a class="btn btn--ghost btn--small" href="{{ url_for('training') }}">← Training menu</a>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- Video / HUD -->
+  <section class="stage">
+    <div class="frame" id="frame">
+      <video id="preview" autoplay playsinline muted></video>
+
+      <div class="hud">
+        <div class="hud-top">
+          <div class="hud-rec" id="hudRec">
+            <span class="rec-dot" id="recDot"></span>
+            <span id="recLabel">STANDBY</span>
+          </div>
+          <div class="hud-time" id="hudTime">00:00:00</div>
+        </div>
+        <div class="corner corner--tl"></div>
+        <div class="corner corner--tr"></div>
+        <div class="corner corner--bl"></div>
+        <div class="corner corner--br"></div>
+        <div class="hud-bottom">
+          <span class="hud-label">SAVING TO</span>
+          <span class="hud-path" id="hudPath">—</span>
+        </div>
+      </div>
+
+      <div class="frame-placeholder" id="framePlaceholder">
+        <p>Camera preview will appear here</p>
+      </div>
+    </div>
+
+    <label class="field field--inline">
+      <span>Camera source</span>
+      <select id="cameraSelect">
+        <option value="">Default camera</option>
+      </select>
+    </label>
+
+    <div class="transport">
+      <button class="btn btn--ghost" id="btnCamera" type="button">Turn on camera</button>
+      <button class="btn btn--rec" id="btnRecord" type="button" disabled>Record</button>
+      <button class="btn btn--ghost" id="btnPause" type="button" disabled>Pause</button>
+      <button class="btn btn--stop" id="btnStop" type="button" disabled>Stop &amp; save</button>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <aside class="panel">
+    <h2 class="panel-title">Save location</h2>
+
+    <label class="field">
+      <span>Folder path on this computer</span>
+      <input type="text" id="saveDir" placeholder="{{ default_dir }}" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="field-hint" id="dirHint">Leave blank to use the default folder.</p>
+
+    <label class="field">
+      <span>Filename prefix</span>
+      <input type="text" id="filePrefix" placeholder="clip" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="field-hint">Files save as <code>prefix_YYYYMMDD_HHMMSS.webm</code></p>
+
+    <h2 class="panel-title panel-title--spaced">Session log</h2>
+    <ol class="clip-log" id="clipLog">
+      <li class="clip-log-empty" id="clipLogEmpty">No clips saved yet this session.</li>
+    </ol>
+  </aside>
+
+</main>
+
+<script src="{{ url_for('static', filename='camera.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

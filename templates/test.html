@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Mode — Capture Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('menu') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>Test mode — live detection</p>
+      </div>
+    </a>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-status" id="cameraStatus"><span class="dot dot--off"></span> Camera off</div>
+    <a class="btn btn--ghost btn--small" href="{{ url_for('menu') }}">← Menu</a>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage">
+    <div class="frame" id="frame">
+      <video id="preview" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="frame-placeholder" id="framePlaceholder">
+        <p>Camera preview will appear here</p>
+      </div>
+    </div>
+
+    <label class="field field--inline">
+      <span>Camera source</span>
+      <select id="cameraSelect">
+        <option value="">Default camera</option>
+      </select>
+    </label>
+
+    <div class="transport">
+      <button class="btn btn--ghost" id="btnCamera" type="button">Turn on camera</button>
+      <button class="btn btn--rec" id="btnDetect" type="button" disabled>Start detecting</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h2 class="panel-title">Model</h2>
+    <label class="field">
+      <span>Dataset</span>
+      <select id="datasetSelect"><option value="">No trained models yet</option></select>
+    </label>
+    <label class="field">
+      <span>Trained run</span>
+      <select id="modelSelect"></select>
+    </label>
+    <p class="field-hint">Live detection sends frames to the local server for inference; nothing is saved to disk in
+      Test Mode.</p>
+
+    <h2 class="panel-title panel-title--spaced">Detections</h2>
+    <ol class="clip-log" id="detectionList">
+      <li class="clip-log-empty" id="detectionEmpty">Nothing detected yet.</li>
+    </ol>
+  </aside>
+</main>
+
+<script src="{{ url_for('static', filename='camera.js') }}"></script>
+<script src="{{ url_for('static', filename='infer.js') }}"></script>
+</body>
+</html>

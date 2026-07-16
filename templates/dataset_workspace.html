@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ dataset.name }} — {{ 'Species Training' if capture_mode == 'snapshot' else 'Dataset Studio' }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('menu') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>{{ dataset.name }}</h1>
+        <p>{{ dataset.classes|join(', ') }}</p>
+      </div>
+    </a>
+  </div>
+  <a class="btn btn--ghost" href="{{ back_url }}">← {{ back_label }}</a>
+</header>
+
+<main class="ds-workspace">
+  <nav class="ds-tabs">
+    <button class="ds-tab is-active" data-tab="record" type="button">
+      {{ 'Snapshots' if capture_mode == 'snapshot' else 'Record' }}
+    </button>
+    <button class="ds-tab" data-tab="label" type="button">Label</button>
+    <button class="ds-tab" data-tab="train" type="button">Train &amp; Test</button>
+  </nav>
+
+  <!-- ---------- Capture tab ---------- -->
+  <section class="ds-tab-panel" data-panel="record">
+    <div class="layout">
+      <section class="stage">
+        <div class="frame" id="frame">
+          <video id="preview" autoplay playsinline muted></video>
+          <div class="frame-placeholder" id="framePlaceholder">
+            <p>Camera preview will appear here</p>
+          </div>
+        </div>
+
+        <label class="field field--inline">
+          <span>Camera source</span>
+          <select id="cameraSelect">
+            <option value="">Default camera</option>
+          </select>
+        </label>
+
+        {% if capture_mode == 'snapshot' %}
+        <div class="transport">
+          <button class="btn btn--ghost" id="btnCamera" type="button">Turn on camera</button>
+          <button class="btn btn--rec" id="btnCapture" type="button" disabled>Take snapshots</button>
+          <button class="btn btn--stop" id="btnCancel" type="button" disabled>Cancel</button>
+        </div>
+        {% else %}
+        <div class="transport">
+          <button class="btn btn--ghost" id="btnCamera" type="button">Turn on camera</button>
+          <button class="btn btn--rec" id="btnRecord" type="button" disabled>Record</button>
+          <button class="btn btn--ghost" id="btnPause" type="button" disabled>Pause</button>
+          <button class="btn btn--stop" id="btnStop" type="button" disabled>Stop &amp; save</button>
+        </div>
+        {% endif %}
+      </section>
+
+      <aside class="panel">
+        {% if capture_mode == 'snapshot' %}
+        <h2 class="panel-title">Snapshot settings</h2>
+        <label class="field">
+          <span>Number of snapshots</span>
+          <input type="number" id="snapCount" value="10" min="1" max="500" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Interval between snapshots (seconds)</span>
+          <input type="number" id="snapInterval" value="1" min="0.2" max="60" step="0.1" autocomplete="off">
+        </label>
+        <p class="field-hint">Snapshots go straight into this dataset's labeling queue —
+          once you're done capturing, switch to the <strong>Label</strong> tab.</p>
+        <div class="topbar-status" id="cameraStatus"><span class="dot dot--off"></span> Camera off</div>
+        <p class="hud-time" id="hudTime" style="margin-top:12px;display:inline-block;">0 / 0</p>
+        {% else %}
+        <h2 class="panel-title">Recording for this dataset</h2>
+        <p class="field-hint">Clips save straight into this dataset's <code>raw_clips/</code> folder. Once you have
+          some footage, switch to the <strong>Label</strong> tab to extract frames and draw boxes.</p>
+        <div class="topbar-status" id="cameraStatus"><span class="dot dot--off"></span> Camera off</div>
+        <p class="hud-time" id="hudTime" style="margin-top:12px;display:inline-block;">00:00:00</p>
+        {% endif %}
+
+        <h2 class="panel-title panel-title--spaced">Session log</h2>
+        <ol class="clip-log" id="clipLog">
+          <li class="clip-log-empty" id="clipLogEmpty">
+            {{ 'No snapshots taken yet this session.' if capture_mode == 'snapshot' else 'No clips recorded yet this session.' }}
+          </li>
+        </ol>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ---------- Label tab ---------- -->
+  <section class="ds-tab-panel" data-panel="label" hidden>
+    <div class="annotate-layout">
+      <div class="annotate-stage">
+        <div class="annotate-toolbar">
+          {% if capture_mode != 'snapshot' %}
+          <button class="btn btn--ghost btn--small" id="btnExtractFrames" type="button">Extract frames from clips</button>
+          {% endif %}
+          <span class="field-hint" id="extractStatus"></span>
+        </div>
+        <div class="annotate-canvas-wrap" id="annotateCanvasWrap">
+          <canvas id="annotateCanvas"></canvas>
+          <p class="field-hint" id="noFramesHint">
+            {% if capture_mode == 'snapshot' %}
+            No snapshots waiting to be labeled. Take some in the Snapshots tab first.
+            {% else %}
+            No frames waiting to be labeled. Record some clips, then click "Extract frames from clips" above.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+
+      <aside class="panel annotate-panel">
+        <h2 class="panel-title">This frame</h2>
+        <p class="field-hint" id="frameRemaining">—</p>
+
+        <h2 class="panel-title panel-title--spaced">Selected box</h2>
+        <label class="field">
+          <span>Class</span>
+          <select id="classPicker"></select>
+        </label>
+        <div class="transport">
+          <button class="btn btn--ghost btn--small" id="btnAddBox" type="button">+ Add box</button>
+          <button class="btn btn--ghost btn--small" id="btnDeleteBox" type="button">Delete box</button>
+        </div>
+        <p class="field-hint">Drag on empty space to draw a box. Drag inside a box to move it, drag a corner handle
+          to resize. Suggested boxes come from a general pretrained model — reassign or delete them as needed.</p>
+
+        <button class="btn btn--rec" id="btnSaveLabel" type="button" style="width:100%;margin-top:8px;">Save &amp; next frame</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ---------- Train tab ---------- -->
+  <section class="ds-tab-panel" data-panel="train" hidden>
+    <div class="train-layout">
+      <div class="panel">
+        <h2 class="panel-title">Train a model</h2>
+        <label class="field">
+          <span>Epochs</span>
+          <input type="number" id="trainEpochs" value="50" min="1">
+        </label>
+        <label class="field">
+          <span>Image size</span>
+          <input type="number" id="trainImgsz" value="640" min="64" step="32">
+        </label>
+        <label class="field">
+          <span>Base model</span>
+          <select id="trainBaseModel">
+            <option value="yolov8n.pt">YOLOv8 nano — fastest, best for CPU</option>
+            <option value="yolov8s.pt">YOLOv8 small — more accurate, slower</option>
+          </select>
+        </label>
+        <button class="btn btn--rec" id="btnStartTrain" type="button">Start training</button>
+        <div id="trainProgress" class="train-progress" hidden>
+          <div class="train-progress-bar"><div id="trainProgressFill" class="train-progress-fill"></div></div>
+          <p class="field-hint" id="trainStatusText"></p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">Trained models</h2>
+        <ol class="clip-log" id="modelList">
+          <li class="clip-log-empty" id="modelListEmpty">No trained models yet.</li>
+        </ol>
+        <p class="field-hint">Head to <a href="{{ url_for('test_mode') }}">Test Mode</a> to try a trained model live
+          against your webcam.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  window.DATASET_NAME = {{ dataset.name|tojson }};
+  window.DATASET_CLASSES = {{ dataset.classes|tojson }};
+  window.CAPTURE_MODE = {{ capture_mode|tojson }};
+</script>
+<script src="{{ url_for('static', filename='camera.js') }}"></script>
+<script src="{{ url_for('static', filename='annotate.js') }}"></script>
+<script src="{{ url_for('static', filename='dataset.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capture Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div class="brand-text">
+      <h1>Capture Studio</h1>
+      <p>Webcam tools for model training</p>
+    </div>
+  </div>
+</header>
+
+<main class="menu-layout">
+  <div class="menu-intro">
+    <h2>Choose a mode</h2>
+    <p>Pick what you're here to do — collect footage for training, or check things over in test mode.</p>
+  </div>
+
+  <div class="mode-grid">
+    <a class="mode-card mode-card--training" href="{{ url_for('training') }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="rec-dot-static"></span>
+      </span>
+      <h3>Training Mode</h3>
+      <p>Capture training data: snapshot bursts for new fish species, or video clips for new fish behavior.</p>
+      <span class="mode-card-cta">Choose training type →</span>
+    </a>
+
+    <a class="mode-card mode-card--dataset" href="{{ url_for('datasets.datasets_page') }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="dataset-dot-static"></span>
+      </span>
+      <h3>Dataset Studio</h3>
+      <p>Build a labeled object-detection dataset from webcam footage and train a YOLO model on it.</p>
+      <span class="mode-card-cta">Open Dataset Studio →</span>
+    </a>
+
+    <a class="mode-card mode-card--test" href="{{ url_for('test_mode') }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="test-dot-static"></span>
+      </span>
+      <h3>Test Mode</h3>
+      <p>Try a trained model live against your webcam, or just try things out without saving anything.</p>
+      <span class="mode-card-cta">Open test mode →</span>
+    </a>
+  </div>
+</main>
+
+</body>
+</html>

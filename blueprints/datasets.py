@@ -1,0 +1,161 @@
+"""
+Routes for creating datasets, recording clips into them, extracting frames,
+and semi-automatic bounding-box labeling.
+"""
+
+import os
+
+from flask import Blueprint, jsonify, render_template, request, url_for
+
+import dataset_store as store
+
+bp = Blueprint("datasets", __name__)
+
+
+@bp.route("/datasets")
+def datasets_page():
+    return render_template("datasets.html")
+
+
+@bp.route("/datasets/<name>")
+def dataset_workspace_page(name):
+    info = store.get_dataset_info(name)
+    return render_template(
+        "dataset_workspace.html", dataset=info, capture_mode="video",
+        back_url=url_for("datasets.datasets_page"), back_label="All datasets",
+        workspace_base="/datasets",
+    )
+
+
+@bp.route("/training/species/<name>")
+def species_workspace_page(name):
+    """Same workspace as Dataset Studio, but the capture tab takes still
+    snapshots (which land directly in the labeling queue) instead of
+    recording video clips."""
+    info = store.get_dataset_info(name)
+    return render_template(
+        "dataset_workspace.html", dataset=info, capture_mode="snapshot",
+        back_url=url_for("training_species"), back_label="Species datasets",
+        workspace_base="/training/species",
+    )
+
+
+@bp.route("/api/datasets", methods=["GET"])
+def api_list_datasets():
+    return jsonify({"ok": True, "datasets": store.list_datasets()})
+
+
+@bp.route("/api/datasets", methods=["POST"])
+def api_create_dataset():
+    data = request.get_json(silent=True) or {}
+    name = data.get("name", "")
+    classes = data.get("classes", [])
+    try:
+        meta = store.create_dataset(name, classes)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "dataset": meta})
+
+
+@bp.route("/api/datasets/<name>")
+def api_get_dataset(name):
+    try:
+        info = store.get_dataset_info(name)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    return jsonify({"ok": True, "dataset": info})
+
+
+@bp.route("/api/datasets/<name>/record", methods=["POST"])
+def api_record_clip(name):
+    if "video" not in request.files:
+        return jsonify({"ok": False, "error": "No video file received."}), 400
+    try:
+        store.load_meta(name)  # 404 if the dataset doesn't exist
+        path = store.save_uploaded_clip(name, request.files["video"], request.form.get("prefix", "clip"))
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    return jsonify({"ok": True, "path": path, "filename": os.path.basename(path)})
+
+
+@bp.route("/api/datasets/<name>/snapshot", methods=["POST"])
+def api_save_snapshot(name):
+    if "image" not in request.files:
+        return jsonify({"ok": False, "error": "No image received."}), 400
+    try:
+        store.load_meta(name)
+        path = store.save_snapshot_frame(
+            name,
+            request.files["image"],
+            batch=request.form.get("batch", ""),
+            seq=int(request.form.get("seq", 1) or 1),
+        )
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    except ValueError:
+        return jsonify({"ok": False, "error": "Invalid sequence number."}), 400
+    return jsonify({
+        "ok": True,
+        "filename": os.path.basename(path),
+        "size_bytes": os.path.getsize(path),
+    })
+
+
+@bp.route("/api/datasets/<name>/extract_frames", methods=["POST"])
+def api_extract_frames(name):
+    try:
+        store.load_meta(name)
+        written = store.extract_frames(name)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    return jsonify({"ok": True, "frames_written": written})
+
+
+@bp.route("/api/datasets/<name>/frames/next")
+def api_next_frame(name):
+    try:
+        store.load_meta(name)
+        pending = store.list_pending_frames(name)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+
+    if not pending:
+        return jsonify({"ok": True, "frame": None})
+
+    frame_filename = pending[0]
+    frame_path = os.path.join(store.dataset_dir(name), "frames_pending", frame_filename)
+    try:
+        suggestions = store.suggest_boxes(frame_path)
+    except Exception:
+        # The suggestion model is a convenience, not a hard requirement --
+        # labeling still works with an empty suggestion list if it fails
+        # (e.g. no internet on first run to download the COCO weights).
+        suggestions = []
+
+    return jsonify({
+        "ok": True,
+        "frame": {
+            "filename": frame_filename,
+            "url": f"/datasets/{name}/frames_pending/{frame_filename}",
+            "remaining": len(pending),
+            "suggestions": suggestions,
+        },
+    })
+
+
+@bp.route("/datasets/<name>/frames_pending/<path:filename>")
+def serve_pending_frame(name, filename):
+    from flask import send_from_directory
+    root = store.dataset_dir(name)
+    return send_from_directory(os.path.join(root, "frames_pending"), filename)
+
+
+@bp.route("/api/datasets/<name>/frames/<path:frame_filename>/label", methods=["POST"])
+def api_save_label(name, frame_filename):
+    data = request.get_json(silent=True) or {}
+    boxes = data.get("boxes", [])
+    try:
+        result = store.save_label(name, frame_filename, boxes)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, **result})

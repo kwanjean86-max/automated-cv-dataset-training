@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Training Mode — Capture Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('menu') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>Training Mode</p>
+      </div>
+    </a>
+  </div>
+  <a class="btn btn--ghost" href="{{ url_for('menu') }}">← Back to menu</a>
+</header>
+
+<main class="menu-layout">
+  <div class="menu-intro">
+    <h2>What are you training for?</h2>
+    <p>Pick the kind of training data you want to capture.</p>
+  </div>
+
+  <div class="mode-grid mode-grid--two">
+    <a class="mode-card mode-card--training" href="{{ url_for('training_species') }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="rec-dot-static"></span>
+      </span>
+      <h3>New fish species</h3>
+      <p>The full pipeline for a new species: create a dataset, capture snapshot bursts, label them, then train and test a model.</p>
+      <span class="mode-card-cta">Start species training →</span>
+    </a>
+
+    <a class="mode-card mode-card--test" href="{{ url_for('training_behavior') }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="test-dot-static"></span>
+      </span>
+      <h3>New fish behavior</h3>
+      <p>Record webcam video clips of fish behavior and save them straight to a folder on disk.</p>
+      <span class="mode-card-cta">Open video recorder →</span>
+    </a>
+  </div>
+</main>
+
+</body>
+</html>
