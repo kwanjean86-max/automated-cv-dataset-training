@@ -193,6 +193,11 @@ def save_snapshot_frame(name: str, file_storage, batch: str = "", seq: int = 1) 
 
 def _load_coco_model():
     global _coco_model, _coco_model_failed
+    if os.environ.get("DISABLE_BOX_SUGGESTIONS"):
+        # Escape hatch for offline machines: without it, the first labeling
+        # request can stall for a long time while Ultralytics tries (and
+        # fails) to download the suggestion weights.
+        raise RuntimeError("Box suggestions disabled via DISABLE_BOX_SUGGESTIONS.")
     if _coco_model_failed:
         raise RuntimeError("Box-suggestion model is unavailable (weights could not be loaded).")
     if _coco_model is None:

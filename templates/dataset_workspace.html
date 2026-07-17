@@ -111,6 +111,12 @@
         </div>
         <div class="annotate-canvas-wrap" id="annotateCanvasWrap">
           <canvas id="annotateCanvas"></canvas>
+          <div class="annotate-loading" id="annotateLoading" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <p class="annotate-loading-text" id="annotateLoadingText">Preparing snapshot for labeling…</p>
+            <p class="annotate-loading-sub" id="annotateLoadingSub">Generating suggested boxes — the first frame can
+              take a while when the suggestion model loads.</p>
+          </div>
           <p class="field-hint" id="noFramesHint">
             {% if capture_mode == 'snapshot' %}
             No snapshots waiting to be labeled. Take some in the Snapshots tab first.

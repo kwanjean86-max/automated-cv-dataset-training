@@ -262,8 +262,23 @@
   const btnAddBox = document.getElementById('btnAddBox');
   const btnDeleteBox = document.getElementById('btnDeleteBox');
   const btnSaveLabel = document.getElementById('btnSaveLabel');
+  const annotateLoading = document.getElementById('annotateLoading');
+  const annotateLoadingText = document.getElementById('annotateLoadingText');
+  const annotateLoadingSub = document.getElementById('annotateLoadingSub');
 
   let currentFrameFilename = null;
+  let loadingFrame = false;
+
+  function showLoading(text, sub) {
+    annotateLoadingText.textContent = text;
+    annotateLoadingSub.textContent = sub || '';
+    annotateLoading.hidden = false;
+    noFramesHint.style.display = 'none';
+  }
+
+  function hideLoading() {
+    annotateLoading.hidden = true;
+  }
 
   BoxAnnotator.init(annotateCanvas, DATASET_CLASSES);
   DATASET_CLASSES.forEach((c, i) => {
@@ -293,6 +308,7 @@
     btnExtractFrames.addEventListener('click', async () => {
       btnExtractFrames.disabled = true;
       extractStatus.textContent = 'Extracting…';
+      showLoading('Extracting frames from clips…', 'Sampling about one frame per second from each new clip.');
       try {
         const res = await fetch(`${apiBase}/extract_frames`, { method: 'POST' });
         const data = await res.json();
@@ -300,9 +316,11 @@
           extractStatus.textContent = `Extracted ${data.frames_written} new frame(s).`;
           loadNextFrame();
         } else {
+          hideLoading();
           extractStatus.textContent = data.error || 'Extraction failed.';
         }
       } catch (err) {
+        hideLoading();
         extractStatus.textContent = 'Could not reach the server.';
       } finally {
         btnExtractFrames.disabled = false;
@@ -311,23 +329,40 @@
   }
 
   async function loadNextFrame() {
-    const res = await fetch(`${apiBase}/frames/next`);
-    const data = await res.json();
-    if (!data.ok || !data.frame) {
+    if (loadingFrame) return;
+    loadingFrame = true;
+    btnSaveLabel.disabled = true;
+    frameRemaining.textContent = 'Loading…';
+    showLoading(
+      'Preparing snapshot for labeling…',
+      'Generating suggested boxes — the first frame can take a while when the suggestion model loads.',
+    );
+    try {
+      const res = await fetch(`${apiBase}/frames/next`);
+      const data = await res.json();
+      if (!data.ok || !data.frame) {
+        currentFrameFilename = null;
+        BoxAnnotator.clear();
+        annotateCanvas.style.display = 'none';
+        hideLoading();
+        noFramesHint.style.display = 'block';
+        frameRemaining.textContent = 'No pending frames.';
+        return;
+      }
+      annotateCanvas.style.display = 'block';
+      currentFrameFilename = data.frame.filename;
+      frameRemaining.textContent = `${data.frame.remaining} frame(s) left to label.`;
+      await BoxAnnotator.loadImage(data.frame.url, data.frame.suggestions);
+      hideLoading();
+      noFramesHint.style.display = 'none';
+      btnSaveLabel.disabled = false;
+    } catch (err) {
+      hideLoading();
       currentFrameFilename = null;
-      BoxAnnotator.clear();
-      annotateCanvas.style.display = 'none';
-      noFramesHint.style.display = 'block';
-      frameRemaining.textContent = 'No pending frames.';
-      btnSaveLabel.disabled = true;
-      return;
+      frameRemaining.textContent = 'Could not reach the server — is app.py still running?';
+    } finally {
+      loadingFrame = false;
     }
-    annotateCanvas.style.display = 'block';
-    noFramesHint.style.display = 'none';
-    btnSaveLabel.disabled = false;
-    currentFrameFilename = data.frame.filename;
-    frameRemaining.textContent = `${data.frame.remaining} frame(s) left to label.`;
-    await BoxAnnotator.loadImage(data.frame.url, data.frame.suggestions);
   }
 
   btnSaveLabel.addEventListener('click', async () => {
