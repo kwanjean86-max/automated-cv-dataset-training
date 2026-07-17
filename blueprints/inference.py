@@ -5,6 +5,8 @@ Nothing here writes to disk -- consistent with Test Mode's "try things out
 without saving anything" intent.
 """
 
+import traceback
+
 import cv2
 import numpy as np
 from flask import Blueprint, jsonify, request
@@ -61,6 +63,10 @@ def api_infer():
         model = _load_model(weights_path)
         results = model.predict(img, conf=conf, verbose=False)
     except Exception as exc:
+        # Surface the full traceback in the server terminal — the browser
+        # only gets the one-line summary, which is often not enough to
+        # diagnose a model-load failure.
+        traceback.print_exc()
         return jsonify({"ok": False, "error": f"Inference failed: {exc}"}), 500
 
     detections = []

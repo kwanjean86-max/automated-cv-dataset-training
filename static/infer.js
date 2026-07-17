@@ -11,6 +11,7 @@
   const modelSelect = document.getElementById('modelSelect');
   const detectionList = document.getElementById('detectionList');
   const detectionEmpty = document.getElementById('detectionEmpty');
+  const inferStatus = document.getElementById('inferStatus');
 
   let stream = null;
   let detecting = false;
@@ -101,6 +102,7 @@
   function startDetecting() {
     detecting = true;
     btnDetect.textContent = 'Stop detecting';
+    setInferStatus('');
     resizeOverlay();
     loopHandle = setInterval(captureAndInfer, 400);
   }
@@ -139,12 +141,25 @@
       const data = await res.json();
       if (data.ok) {
         drawDetections(data.detections);
+        setInferStatus('');
+      } else {
+        // A server-side failure (e.g. the model can't be loaded) will fail
+        // on every frame — stop the loop and show the reason instead of
+        // silently drawing nothing.
+        stopDetecting();
+        setInferStatus(data.error || 'Detection failed on the server (see the app.py terminal).');
       }
     } catch (err) {
       // Transient network hiccups shouldn't stop the loop; just skip a frame.
+      setInferStatus('Could not reach the server — is app.py still running?');
     } finally {
       inFlight = false;
     }
+  }
+
+  function setInferStatus(message) {
+    inferStatus.textContent = message;
+    inferStatus.className = message ? 'field-hint is-error' : 'field-hint';
   }
 
   function drawDetections(detections) {
