@@ -12,6 +12,12 @@
   const detectionList = document.getElementById('detectionList');
   const detectionEmpty = document.getElementById('detectionEmpty');
   const inferStatus = document.getElementById('inferStatus');
+  const confRange = document.getElementById('confRange');
+  const confValue = document.getElementById('confValue');
+
+  confRange.addEventListener('input', () => {
+    confValue.textContent = `${confRange.value}%`;
+  });
 
   let stream = null;
   let detecting = false;
@@ -136,12 +142,23 @@
       form.append('image', blob, 'frame.jpg');
       form.append('dataset', datasetSelect.value);
       form.append('run_name', modelSelect.value);
+      form.append('conf', (confRange.value / 100).toString());
 
       const res = await fetch('/api/infer', { method: 'POST', body: form });
       const data = await res.json();
       if (data.ok) {
         drawDetections(data.detections);
-        setInferStatus('');
+        if (!data.detections.length && data.top_conf != null) {
+          setInferStatus(
+            `Model's best guess is ${(data.top_conf * 100).toFixed(0)}% — below the ${confRange.value}% threshold. ` +
+            'Lower the slider to see it, or train with more labeled images/epochs.',
+            'info',
+          );
+        } else if (!data.detections.length && data.top_conf == null) {
+          setInferStatus('Model found no candidates at all in this frame (even at 5% confidence).', 'info');
+        } else {
+          setInferStatus('');
+        }
       } else {
         // A server-side failure (e.g. the model can't be loaded) will fail
         // on every frame — stop the loop and show the reason instead of
@@ -157,9 +174,9 @@
     }
   }
 
-  function setInferStatus(message) {
+  function setInferStatus(message, kind = 'error') {
     inferStatus.textContent = message;
-    inferStatus.className = message ? 'field-hint is-error' : 'field-hint';
+    inferStatus.className = message && kind === 'error' ? 'field-hint is-error' : 'field-hint';
   }
 
   function drawDetections(detections) {

@@ -59,6 +59,10 @@
       <span>Trained run</span>
       <select id="modelSelect"></select>
     </label>
+    <label class="field">
+      <span>Confidence threshold: <strong id="confValue">40%</strong></span>
+      <input type="range" id="confRange" min="5" max="90" step="5" value="40">
+    </label>
     <p class="field-hint">Live detection sends frames to the local server for inference; nothing is saved to disk in
       Test Mode.</p>
     <p class="field-hint" id="inferStatus"></p>

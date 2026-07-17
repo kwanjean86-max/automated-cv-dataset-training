@@ -61,7 +61,12 @@ def api_infer():
 
     try:
         model = _load_model(weights_path)
-        results = model.predict(img, conf=conf, verbose=False)
+        # Predict at a low floor and filter to the requested threshold
+        # ourselves, so we can also report the best below-threshold
+        # candidate — that's what tells an undertrained model ("best guess
+        # 12%") apart from one that sees nothing at all.
+        floor = min(conf, 0.05)
+        results = model.predict(img, conf=floor, verbose=False)
     except Exception as exc:
         # Surface the full traceback in the server terminal — the browser
         # only gets the one-line summary, which is often not enough to
@@ -70,19 +75,25 @@ def api_infer():
         return jsonify({"ok": False, "error": f"Inference failed: {exc}"}), 500
 
     detections = []
+    top_conf = None
     if results:
         result = results[0]
         names = result.names
         h, w = result.orig_shape
         for box in result.boxes:
+            confidence = float(box.conf[0])
+            if top_conf is None or confidence > top_conf:
+                top_conf = confidence
+            if confidence < conf:
+                continue
             x1, y1, x2, y2 = box.xyxy[0].tolist()
             detections.append({
                 "label": names[int(box.cls[0])],
-                "confidence": float(box.conf[0]),
+                "confidence": confidence,
                 "x": x1 / w,
                 "y": y1 / h,
                 "width": (x2 - x1) / w,
                 "height": (y2 - y1) / h,
             })
 
-    return jsonify({"ok": True, "detections": detections, "run_name": run_name})
+    return jsonify({"ok": True, "detections": detections, "run_name": run_name, "top_conf": top_conf})
