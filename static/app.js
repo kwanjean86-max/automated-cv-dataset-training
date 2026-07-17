@@ -65,6 +65,19 @@
   saveDirInput.addEventListener('input', scheduleDirCheck);
   checkDir(); // show default on load
 
+  const btnBrowse = document.getElementById('btnBrowse');
+  if (btnBrowse && window.DirBrowser) {
+    btnBrowse.addEventListener('click', () => {
+      DirBrowser.open({
+        initialPath: saveDirInput.value.trim(),
+        onSelect: (path) => {
+          saveDirInput.value = path;
+          checkDir();
+        },
+      });
+    });
+  }
+
   // ---------- Camera enumeration ----------
 
   // Labels are only populated once the user has granted camera access at

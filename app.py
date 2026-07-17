@@ -22,11 +22,13 @@ from flask import Flask, request, jsonify, render_template, send_from_directory
 from blueprints.datasets import bp as datasets_bp
 from blueprints.training import bp as training_bp
 from blueprints.inference import bp as inference_bp
+from blueprints.fsbrowse import bp as fsbrowse_bp
 
 app = Flask(__name__)
 app.register_blueprint(datasets_bp)
 app.register_blueprint(training_bp)
 app.register_blueprint(inference_bp)
+app.register_blueprint(fsbrowse_bp)
 
 # Fallback directory used only if the user leaves the "Save to" field empty.
 DEFAULT_SAVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings")

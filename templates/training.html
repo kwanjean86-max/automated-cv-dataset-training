@@ -77,10 +77,13 @@
   <aside class="panel">
     <h2 class="panel-title">Save location</h2>
 
-    <label class="field">
+    <div class="field">
       <span>Folder path on this computer</span>
-      <input type="text" id="saveDir" placeholder="{{ default_dir }}" autocomplete="off" spellcheck="false">
-    </label>
+      <div class="dir-input-row">
+        <input type="text" id="saveDir" placeholder="{{ default_dir }}" autocomplete="off" spellcheck="false">
+        <button class="btn btn--ghost" id="btnBrowse" type="button">Browse…</button>
+      </div>
+    </div>
     <p class="field-hint" id="dirHint">Leave blank to use the default folder.</p>
 
     <label class="field">
@@ -98,6 +101,7 @@
 </main>
 
 <script src="{{ url_for('static', filename='camera.js') }}"></script>
+<script src="{{ url_for('static', filename='dirbrowser.js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

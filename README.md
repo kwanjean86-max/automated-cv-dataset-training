@@ -36,7 +36,9 @@ For video recording (new fish behavior):
 
 1. Click **Turn on camera** and allow camera/microphone access when your browser asks.
 2. Type the folder you want clips saved to in **Save location** (e.g. `/Users/you/datasets/faces`
-   or `C:\data\clips`). It's created automatically if it doesn't exist yet. Leave it blank to use
+   or `C:\data\clips`), or click **Browse…** to pick it in a Windows-Explorer-style folder
+   picker (navigate drives and folders, create a new folder, then click *Select Folder*).
+   Typed paths are created automatically if they don't exist yet. Leave the field blank to use
    the default `recordings/` folder next to `app.py`.
 3. Optionally set a **filename prefix** — files save as `prefix_YYYYMMDD_HHMMSS.webm`.
 4. Click **Record** to start. **Pause** freezes recording without cutting the clip;
