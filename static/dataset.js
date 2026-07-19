@@ -276,6 +276,29 @@
   const annotateLoading = document.getElementById('annotateLoading');
   const annotateLoadingText = document.getElementById('annotateLoadingText');
   const annotateLoadingSub = document.getElementById('annotateLoadingSub');
+  const btnGoTrain = document.getElementById('btnGoTrain');
+
+  btnGoTrain.addEventListener('click', () => {
+    btnGoTrain.hidden = true;
+    document.querySelector('.ds-tab[data-tab="train"]').click();
+  });
+
+  async function maybeOfferTraining() {
+    // Only steer the user to Train & Test if there is actually labeled
+    // data to train on.
+    try {
+      const res = await fetch(apiBase);
+      const data = await res.json();
+      const counts = (data.ok && data.dataset && data.dataset.counts) || {};
+      const labeled = (counts.images_train || 0) + (counts.images_val || 0);
+      if (labeled > 0) {
+        btnGoTrain.textContent = `${labeled} frame${labeled === 1 ? '' : 's'} labeled — train & test →`;
+        btnGoTrain.hidden = false;
+      }
+    } catch (err) {
+      // Purely a convenience — stay quiet if the check fails.
+    }
+  }
 
   let currentFrameFilename = null;
   let loadingFrame = false;
@@ -343,6 +366,7 @@
     if (loadingFrame) return;
     loadingFrame = true;
     btnSaveLabel.disabled = true;
+    btnGoTrain.hidden = true;
     frameRemaining.textContent = 'Loading…';
     showLoading(
       'Preparing snapshot for labeling…',
@@ -358,6 +382,7 @@
         hideLoading();
         noFramesHint.style.display = 'block';
         frameRemaining.textContent = 'No pending frames.';
+        maybeOfferTraining();
         return;
       }
       annotateCanvas.style.display = 'block';
