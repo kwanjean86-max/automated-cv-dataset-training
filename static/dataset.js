@@ -85,10 +85,16 @@
     // ----- Snapshot burst: stills go straight into the labeling queue -----
     const btnCapture = document.getElementById('btnCapture');
     const btnCancel = document.getElementById('btnCancel');
+    const btnGoLabel = document.getElementById('btnGoLabel');
     const snapCount = document.getElementById('snapCount');
     const snapInterval = document.getElementById('snapInterval');
     const captureCanvas = document.createElement('canvas');
     let cancelRequested = false;
+
+    btnGoLabel.addEventListener('click', () => {
+      btnGoLabel.hidden = true;
+      document.querySelector('.ds-tab[data-tab="label"]').click();
+    });
 
     onCameraReady = (ready) => { btnCapture.disabled = !ready; };
 
@@ -114,6 +120,7 @@
       btnCapture.disabled = true;
       btnCancel.disabled = false;
       btnCamera.disabled = true;
+      btnGoLabel.hidden = true;
 
       let saved = 0;
       let failed = 0;
@@ -147,6 +154,10 @@
       btnCancel.disabled = true;
       btnCamera.disabled = false;
       hudTime.textContent = `${saved} saved${failed ? `, ${failed} failed` : ''}`;
+      if (saved > 0) {
+        btnGoLabel.textContent = `${saved} snapshot${saved === 1 ? '' : 's'} ready — label ${saved === 1 ? 'it' : 'them'} now →`;
+        btnGoLabel.hidden = false;
+      }
     });
 
     btnCancel.addEventListener('click', () => {
