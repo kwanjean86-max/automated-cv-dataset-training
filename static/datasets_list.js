@@ -24,7 +24,12 @@
       card.className = 'mode-card ds-card';
       card.href = `${WORKSPACE_BASE}/${encodeURIComponent(ds.name)}`;
       const counts = ds.counts || {};
+      const isSnapshot = ds.capture_mode === 'snapshot';
       card.innerHTML = `
+        <span class="ds-tag ${isSnapshot ? 'ds-tag--snapshot' : 'ds-tag--video'}"
+              title="${isSnapshot ? 'Built from still snapshots' : 'Built from recorded video clips'}">
+          ${isSnapshot ? '📷 Snapshots' : '🎬 Video'}
+        </span>
         <h3>${ds.name}</h3>
         <p>${ds.classes.join(', ')}</p>
         <p class="field-hint">
@@ -50,7 +55,7 @@
       const res = await fetch('/api/datasets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, classes }),
+        body: JSON.stringify({ name, classes, capture_mode: window.DATASET_CREATE_MODE || 'video' }),
       });
       const data = await res.json();
       if (data.ok) {

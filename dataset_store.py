@@ -78,7 +78,7 @@ def list_datasets() -> list:
     return out
 
 
-def create_dataset(name: str, classes: list) -> dict:
+def create_dataset(name: str, classes: list, capture_mode: str = "video") -> dict:
     safe_name = sanitize_dataset_name(name)
     root = dataset_dir(safe_name)
     if os.path.isdir(root):
@@ -88,6 +88,9 @@ def create_dataset(name: str, classes: list) -> dict:
     if not classes:
         raise DatasetError("Provide at least one class name.")
 
+    if capture_mode not in ("video", "snapshot"):
+        capture_mode = "video"
+
     os.makedirs(root, exist_ok=True)
     for d in _subdirs(root).values():
         os.makedirs(d, exist_ok=True)
@@ -95,6 +98,7 @@ def create_dataset(name: str, classes: list) -> dict:
     meta = {
         "name": safe_name,
         "classes": classes,
+        "capture_mode": capture_mode,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     save_meta(safe_name, meta)
@@ -141,10 +145,24 @@ def _count_files(path: str, exts) -> int:
     return sum(1 for f in os.listdir(path) if f.lower().endswith(exts))
 
 
+def _infer_capture_mode(sub: dict) -> str:
+    """Best-effort capture mode for datasets created before the mode was
+    stored in meta.json: clips mean video; snapshot-named frames mean
+    snapshot; otherwise assume video (Dataset Studio's original mode)."""
+    if _count_files(sub["raw_clips"], (".webm", ".mp4")) > 0:
+        return "video"
+    for d in (sub["frames_pending"], sub["images_train"], sub["images_val"]):
+        if os.path.isdir(d) and any(f.startswith("snap_") for f in os.listdir(d)):
+            return "snapshot"
+    return "video"
+
+
 def get_dataset_info(name: str) -> dict:
     meta = load_meta(name)
     root = dataset_dir(name)
     sub = _subdirs(root)
+    if meta.get("capture_mode") not in ("video", "snapshot"):
+        meta["capture_mode"] = _infer_capture_mode(sub)
     meta["counts"] = {
         "clips": _count_files(sub["raw_clips"], (".webm", ".mp4")),
         "frames_pending": _count_files(sub["frames_pending"], (".jpg", ".jpeg", ".png")),

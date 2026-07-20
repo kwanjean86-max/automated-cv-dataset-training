@@ -46,7 +46,10 @@
   </section>
 </main>
 
-<script>window.WORKSPACE_BASE = '/training/species';</script>
+<script>
+  window.WORKSPACE_BASE = '/training/species';
+  window.DATASET_CREATE_MODE = 'snapshot';
+</script>
 <script src="{{ url_for('static', filename='datasets_list.js') }}"></script>
 </body>
 </html>

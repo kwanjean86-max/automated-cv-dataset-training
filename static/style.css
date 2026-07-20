@@ -607,6 +607,36 @@ body {
 
 .ds-card p { margin-bottom: 8px; }
 
+.ds-card { position: relative; }
+
+.ds-card h3 { padding-right: 110px; word-break: break-word; }
+
+/* Capture-mode tag in the card's top-right corner */
+
+.ds-tag {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.ds-tag--snapshot {
+  color: var(--accent);
+  background: rgba(5, 150, 105, 0.1);
+}
+
+.ds-tag--video {
+  color: var(--signal);
+  background: rgba(29, 78, 216, 0.08);
+}
+
 /* Dataset workspace: tabs */
 
 .ds-workspace {

@@ -21,7 +21,8 @@ def datasets_page():
 def dataset_workspace_page(name):
     info = store.get_dataset_info(name)
     return render_template(
-        "dataset_workspace.html", dataset=info, capture_mode="video",
+        "dataset_workspace.html", dataset=info,
+        capture_mode=info.get("capture_mode", "video"),
         back_url=url_for("datasets.datasets_page"), back_label="All datasets",
         workspace_base="/datasets",
     )
@@ -31,10 +32,12 @@ def dataset_workspace_page(name):
 def species_workspace_page(name):
     """Same workspace as Dataset Studio, but the capture tab takes still
     snapshots (which land directly in the labeling queue) instead of
-    recording video clips."""
+    recording video clips. The capture mode follows the dataset itself,
+    so a video dataset opened from this list still records video."""
     info = store.get_dataset_info(name)
     return render_template(
-        "dataset_workspace.html", dataset=info, capture_mode="snapshot",
+        "dataset_workspace.html", dataset=info,
+        capture_mode=info.get("capture_mode", "snapshot"),
         back_url=url_for("training_species"), back_label="Species datasets",
         workspace_base="/training/species",
     )
@@ -50,8 +53,9 @@ def api_create_dataset():
     data = request.get_json(silent=True) or {}
     name = data.get("name", "")
     classes = data.get("classes", [])
+    capture_mode = data.get("capture_mode", "video")
     try:
-        meta = store.create_dataset(name, classes)
+        meta = store.create_dataset(name, classes, capture_mode)
     except store.DatasetError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     return jsonify({"ok": True, "dataset": meta})
