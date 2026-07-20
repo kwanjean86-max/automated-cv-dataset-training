@@ -305,9 +305,37 @@
   let currentFrameFilename = null;
   let loadingFrame = false;
   const labelHistory = []; // filenames saved this session, most recent last
+  let labeledThisSession = 0; // drives the "X of Y" progress on the overlay
+  let knownTotal = 0; // labeled this session + pending, refreshed per response
 
   function updatePrevButton() {
     btnPrevFrame.disabled = labelHistory.length === 0;
+  }
+
+  const FRAME_NOUN = CAPTURE_MODE === 'snapshot' ? 'snapshot' : 'frame';
+
+  function progressLoadingText() {
+    const n = labeledThisSession + 1;
+    return knownTotal > 0 && n <= knownTotal
+      ? `Preparing ${FRAME_NOUN} ${n} of ${knownTotal}…`
+      : `Preparing ${FRAME_NOUN} for labeling…`;
+  }
+
+  async function refreshQueueTotal() {
+    // The slow request is /frames/next (it runs the suggestion model);
+    // the dataset-info request is cheap, so use it to fill in the
+    // "X of Y" numbers while the frame is still being prepared.
+    try {
+      const res = await fetch(apiBase);
+      const data = await res.json();
+      const counts = (data.ok && data.dataset && data.dataset.counts) || {};
+      if (counts.frames_pending > 0) {
+        knownTotal = labeledThisSession + counts.frames_pending;
+        if (loadingFrame) annotateLoadingText.textContent = progressLoadingText();
+      }
+    } catch (err) {
+      // Cosmetic only — the generic text stays if this fails.
+    }
   }
 
   function showLoading(text, sub) {
@@ -376,9 +404,10 @@
     btnGoTrain.hidden = true;
     frameRemaining.textContent = 'Loading…';
     showLoading(
-      'Preparing snapshot for labeling…',
-      'Generating suggested boxes — the first frame can take a while when the suggestion model loads.',
+      progressLoadingText(),
+      `Generating suggested boxes — the first ${FRAME_NOUN} can take a while when the suggestion model loads.`,
     );
+    refreshQueueTotal();
     try {
       const res = await fetch(`${apiBase}/frames/next`);
       const data = await res.json();
@@ -394,6 +423,7 @@
       }
       annotateCanvas.style.display = 'block';
       currentFrameFilename = data.frame.filename;
+      knownTotal = labeledThisSession + data.frame.remaining;
       frameRemaining.textContent = `${data.frame.remaining} frame(s) left to label.`;
       await BoxAnnotator.loadImage(data.frame.url, data.frame.suggestions);
       hideLoading();
@@ -421,6 +451,7 @@
       const data = await res.json();
       if (data.ok) {
         labelHistory.push(currentFrameFilename);
+        labeledThisSession += 1;
         updatePrevButton();
       } else {
         alert('Could not save label: ' + data.error);
@@ -451,6 +482,8 @@
       }
       annotateCanvas.style.display = 'block';
       currentFrameFilename = data.frame.filename;
+      labeledThisSession = Math.max(0, labeledThisSession - 1);
+      knownTotal = labeledThisSession + data.frame.remaining;
       frameRemaining.textContent = `${data.frame.remaining} frame(s) left to label.`;
       await BoxAnnotator.loadImage(data.frame.url, data.frame.suggestions);
       hideLoading();
