@@ -300,8 +300,15 @@
     }
   }
 
+  const btnPrevFrame = document.getElementById('btnPrevFrame');
+
   let currentFrameFilename = null;
   let loadingFrame = false;
+  const labelHistory = []; // filenames saved this session, most recent last
+
+  function updatePrevButton() {
+    btnPrevFrame.disabled = labelHistory.length === 0;
+  }
 
   function showLoading(text, sub) {
     annotateLoadingText.textContent = text;
@@ -412,12 +419,48 @@
         body: JSON.stringify({ boxes }),
       });
       const data = await res.json();
-      if (!data.ok) alert('Could not save label: ' + data.error);
+      if (data.ok) {
+        labelHistory.push(currentFrameFilename);
+        updatePrevButton();
+      } else {
+        alert('Could not save label: ' + data.error);
+      }
     } catch (err) {
       alert('Could not reach the server to save the label.');
     } finally {
       btnSaveLabel.disabled = false;
       loadNextFrame();
+    }
+  });
+
+  btnPrevFrame.addEventListener('click', async () => {
+    if (!labelHistory.length || loadingFrame) return;
+    const filename = labelHistory.pop();
+    updatePrevButton();
+    loadingFrame = true;
+    btnSaveLabel.disabled = true;
+    btnGoTrain.hidden = true;
+    showLoading('Reopening previous frame…', 'Restoring the boxes you saved so you can adjust them.');
+    try {
+      const res = await fetch(`${apiBase}/frames/${encodeURIComponent(filename)}/unlabel`, { method: 'POST' });
+      const data = await res.json();
+      if (!data.ok || !data.frame) {
+        hideLoading();
+        frameRemaining.textContent = data.error || 'Could not reopen that frame.';
+        return;
+      }
+      annotateCanvas.style.display = 'block';
+      currentFrameFilename = data.frame.filename;
+      frameRemaining.textContent = `${data.frame.remaining} frame(s) left to label.`;
+      await BoxAnnotator.loadImage(data.frame.url, data.frame.suggestions);
+      hideLoading();
+      noFramesHint.style.display = 'none';
+      btnSaveLabel.disabled = false;
+    } catch (err) {
+      hideLoading();
+      frameRemaining.textContent = 'Could not reach the server — is app.py still running?';
+    } finally {
+      loadingFrame = false;
     }
   });
 

@@ -150,6 +150,26 @@ def serve_pending_frame(name, filename):
     return send_from_directory(os.path.join(root, "frames_pending"), filename)
 
 
+@bp.route("/api/datasets/<name>/frames/<path:frame_filename>/unlabel", methods=["POST"])
+def api_unlabel_frame(name, frame_filename):
+    """Move an already-labeled frame back into the pending queue so the
+    user can redo it; returns the frame with its saved boxes restored."""
+    try:
+        result = store.unlabel_frame(name, frame_filename)
+        pending = store.list_pending_frames(name)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({
+        "ok": True,
+        "frame": {
+            "filename": result["filename"],
+            "url": f"/datasets/{name}/frames_pending/{result['filename']}",
+            "remaining": len(pending),
+            "suggestions": result["boxes"],
+        },
+    })
+
+
 @bp.route("/api/datasets/<name>/frames/<path:frame_filename>/label", methods=["POST"])
 def api_save_label(name, frame_filename):
     data = request.get_json(silent=True) or {}

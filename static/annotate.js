@@ -147,14 +147,22 @@ window.BoxAnnotator = (() => {
         canvas.height = img.naturalHeight;
         bgImage = img;
         boxes = (suggestions || []).map((s) => {
-          const idx = classes.findIndex((c) => c.toLowerCase() === (s.coco_label || '').toLowerCase());
+          // Restored boxes carry the class the user already assigned;
+          // COCO suggestions only have a label to fuzzy-match against.
+          let idx;
+          if (typeof s.class_id === 'number' && s.class_id >= 0 && s.class_id < classes.length) {
+            idx = s.class_id;
+          } else {
+            idx = classes.findIndex((c) => c.toLowerCase() === (s.coco_label || '').toLowerCase());
+            if (idx < 0) idx = 0;
+          }
           return {
-            class_id: idx >= 0 ? idx : 0,
+            class_id: idx,
             x: s.x * canvas.width,
             y: s.y * canvas.height,
             width: s.width * canvas.width,
             height: s.height * canvas.height,
-            label: s.coco_label,
+            label: s.coco_label || classes[idx],
           };
         });
         selected = boxes.length ? 0 : -1;

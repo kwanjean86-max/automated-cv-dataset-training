@@ -342,3 +342,44 @@ def save_label(name: str, frame_filename: str, boxes: list) -> dict:
         f.write("\n".join(lines) + ("\n" if lines else ""))
 
     return {"split": split, "image": dst_image, "label": dst_label, "box_count": len(lines)}
+
+
+def unlabel_frame(name: str, frame_filename: str) -> dict:
+    """Reverse save_label for one frame: move the image out of its
+    train/val split back into frames_pending/ and delete its label file,
+    returning the boxes that were saved so the UI can restore them for
+    re-editing (same normalized top-left form save_label accepts).
+    """
+    root = dataset_dir(name)
+    sub = _subdirs(root)
+    frame_filename = os.path.basename(frame_filename)
+    stem = os.path.splitext(frame_filename)[0]
+
+    for split in ("train", "val"):
+        img_path = os.path.join(sub[f"images_{split}"], frame_filename)
+        if not os.path.isfile(img_path):
+            continue
+
+        boxes = []
+        lbl_path = os.path.join(sub[f"labels_{split}"], f"{stem}.txt")
+        if os.path.isfile(lbl_path):
+            with open(lbl_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) != 5:
+                        continue
+                    class_id = int(parts[0])
+                    cx, cy, w, h = (float(p) for p in parts[1:])
+                    boxes.append({
+                        "class_id": class_id,
+                        "x": cx - w / 2,
+                        "y": cy - h / 2,
+                        "width": w,
+                        "height": h,
+                    })
+            os.remove(lbl_path)
+
+        os.rename(img_path, os.path.join(sub["frames_pending"], frame_filename))
+        return {"filename": frame_filename, "boxes": boxes}
+
+    raise DatasetError(f"No labeled frame named {frame_filename} was found.")
