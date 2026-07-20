@@ -163,6 +163,11 @@
       <div class="panel">
         <h2 class="panel-title">Train a model</h2>
         <label class="field">
+          <span>Model name (optional)</span>
+          <input type="text" id="trainRunName" placeholder="e.g. guppy_v1 — auto-named if left blank"
+                 autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
           <span>Epochs</span>
           <input type="number" id="trainEpochs" value="50" min="1">
         </label>

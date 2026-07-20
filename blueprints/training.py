@@ -23,13 +23,28 @@ _lock = threading.Lock()
 _jobs = {}  # dataset name -> job status dict
 
 
-def _run_training(name, epochs, imgsz, base_model):
+def _resolve_run_name(name, requested):
+    """Sanitize the user's model name (falling back to a timestamp name)
+    and de-collide it against existing runs/models of this dataset."""
+    safe = store.NAME_RE.sub("_", (requested or "").strip()).strip("_")
+    run_name = safe or f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+
+    root = store.dataset_dir(name)
+    base = run_name
+    counter = 2
+    while os.path.exists(os.path.join(root, "models", run_name)) or \
+            os.path.exists(os.path.join(root, "_runs", run_name)):
+        run_name = f"{base}_{counter}"
+        counter += 1
+    return run_name
+
+
+def _run_training(name, epochs, imgsz, base_model, run_name):
     job = _jobs[name]
     try:
         from ultralytics import YOLO
 
         data_yaml = store.write_data_yaml(name)
-        run_name = f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         model = YOLO(base_model)
 
         def on_epoch_end(trainer):
@@ -87,6 +102,7 @@ def api_start_training(name):
     epochs = max(1, int(data.get("epochs", 50)))
     imgsz = max(64, int(data.get("imgsz", 640)))
     base_model = data.get("base_model", "yolov8n.pt")
+    run_name = _resolve_run_name(name, data.get("run_name", ""))
 
     existing = _jobs.get(name)
     if existing and existing["status"] == "running":
@@ -106,11 +122,11 @@ def api_start_training(name):
         "started_at": time.time(),
         "finished_at": None,
         "best_weights": None,
-        "run_name": None,
+        "run_name": run_name,
         "error": None,
     }
 
-    thread = threading.Thread(target=_run_training, args=(name, epochs, imgsz, base_model), daemon=True)
+    thread = threading.Thread(target=_run_training, args=(name, epochs, imgsz, base_model, run_name), daemon=True)
     thread.start()
 
     return jsonify({"ok": True, "job": _jobs[name]})

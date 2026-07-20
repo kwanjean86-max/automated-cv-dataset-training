@@ -466,6 +466,7 @@
 
   // ---------- Train tab ----------
 
+  const trainRunName = document.getElementById('trainRunName');
   const trainEpochs = document.getElementById('trainEpochs');
   const trainImgsz = document.getElementById('trainImgsz');
   const trainBaseModel = document.getElementById('trainBaseModel');
@@ -485,6 +486,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          run_name: trainRunName.value,
           epochs: parseInt(trainEpochs.value, 10) || 50,
           imgsz: parseInt(trainImgsz.value, 10) || 640,
           base_model: trainBaseModel.value,
@@ -514,11 +516,12 @@
     const pct = job.epochs ? Math.min(100, Math.round((job.current_epoch / job.epochs) * 100)) : 0;
     trainProgressFill.style.width = `${pct}%`;
 
+    const runLabel = job.run_name ? `"${job.run_name}"` : '';
     if (job.status === 'running') {
-      trainStatusText.textContent = `Training… epoch ${job.current_epoch}/${job.epochs}`;
+      trainStatusText.textContent = `Training ${runLabel}… epoch ${job.current_epoch}/${job.epochs}`;
       pollHandle = setTimeout(pollTrainStatus, 2000);
     } else if (job.status === 'done') {
-      trainStatusText.textContent = 'Training complete.';
+      trainStatusText.textContent = `Training ${runLabel} complete.`;
       btnStartTrain.disabled = false;
       loadModels();
     } else if (job.status === 'error') {
