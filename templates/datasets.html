@@ -29,6 +29,28 @@
     <p class="field-hint">All datasets — snapshot and video — in one place. New datasets are created from
       <a href="{{ url_for('training') }}">Training Mode</a>: snapshot datasets under <em>New fish species</em>,
       video datasets under <em>New fish behavior</em>.</p>
+
+    <div class="ds-toolbar">
+      <div class="ds-chips" id="dsFilter" role="group" aria-label="Filter by type">
+        <button class="ds-chip is-active" data-filter="all" type="button">All</button>
+        <button class="ds-chip" data-filter="snapshot" type="button">📷 Snapshots</button>
+        <button class="ds-chip" data-filter="video" type="button">🎬 Video</button>
+      </div>
+      <label class="field field--inline ds-sort">
+        <span>Sort by</span>
+        <select id="dsSort">
+          <option value="name">Name A–Z</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="type">Type</option>
+        </select>
+      </label>
+      <span class="ds-toolbar-spacer"></span>
+      <button class="btn btn--ghost btn--small" id="btnSelectMode" type="button">Select…</button>
+      <button class="btn btn--stop btn--small" id="btnDeleteSelected" type="button" hidden disabled>Delete selected</button>
+    </div>
+    <p class="field-hint is-error" id="dsListError" hidden></p>
+
     <div class="ds-grid" id="dsGrid">
       <p class="clip-log-empty" id="dsEmpty">No datasets yet — create one from Training Mode to get started.</p>
     </div>

@@ -73,6 +73,21 @@ def api_create_dataset():
     return jsonify({"ok": True, "dataset": meta})
 
 
+@bp.route("/api/datasets/<name>", methods=["DELETE"])
+def api_delete_dataset(name):
+    # Refuse while this dataset is training — the background thread would
+    # keep writing into the deleted directory.
+    from blueprints.training import _jobs
+    job = _jobs.get(name)
+    if job and job.get("status") == "running":
+        return jsonify({"ok": False, "error": "This dataset is currently training — wait for it to finish."}), 409
+    try:
+        store.delete_dataset(name)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    return jsonify({"ok": True})
+
+
 @bp.route("/api/datasets/<name>")
 def api_get_dataset(name):
     try:

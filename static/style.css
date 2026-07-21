@@ -597,6 +597,81 @@ body {
 
 .ds-layout--single { grid-template-columns: 1fr; }
 
+/* Dataset Studio toolbar: filter chips, sort, selection */
+
+.ds-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 16px;
+}
+
+.ds-toolbar-spacer { flex: 1; }
+
+.ds-chips {
+  display: flex;
+  gap: 6px;
+}
+
+.ds-chip {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  padding: 7px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ds-chip:hover { border-color: #c7ccd6; }
+
+.ds-chip.is-active {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+
+.ds-sort { margin-bottom: 0; }
+.ds-sort select { flex: none; }
+
+/* Selection mode */
+
+.ds-check {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #c4c9d4;
+  background: #fff;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #fff;
+  line-height: 1;
+}
+
+.ds-grid.is-selecting .ds-check { display: flex; }
+
+.ds-grid.is-selecting .ds-card:hover { transform: none; }
+
+.ds-card.is-checked {
+  border-color: var(--rec);
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.18);
+}
+
+.ds-card.is-checked .ds-check {
+  background: var(--rec);
+  border-color: var(--rec);
+}
+
+.ds-card.is-checked .ds-check::after { content: '✓'; }
+
 .ds-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

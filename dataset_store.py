@@ -10,6 +10,7 @@ unit-tested without a request context.
 import json
 import os
 import re
+import shutil
 import time
 import uuid
 from datetime import datetime, timezone
@@ -104,6 +105,15 @@ def create_dataset(name: str, classes: list, capture_mode: str = "video") -> dic
     save_meta(safe_name, meta)
     write_data_yaml(safe_name)
     return meta
+
+
+def delete_dataset(name: str) -> None:
+    """Permanently remove a dataset: clips, frames, labels, and models.
+    dataset_dir() already guards against path traversal."""
+    root = dataset_dir(name)
+    if not os.path.isdir(root) or not os.path.isfile(os.path.join(root, "meta.json")):
+        raise DatasetError(f"No such dataset: {name}")
+    shutil.rmtree(root)
 
 
 def meta_path(name: str) -> str:
