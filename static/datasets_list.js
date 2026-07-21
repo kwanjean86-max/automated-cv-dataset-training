@@ -182,11 +182,17 @@
       return;
     }
     btnCreateDataset.disabled = true;
+    const studyTypeEl = document.getElementById('dsStudyType');
     try {
       const res = await fetch('/api/datasets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, classes, capture_mode: window.DATASET_CREATE_MODE || 'video' }),
+        body: JSON.stringify({
+          name,
+          classes,
+          capture_mode: window.DATASET_CREATE_MODE || 'video',
+          study_type: studyTypeEl ? studyTypeEl.value : '',
+        }),
       });
       const data = await res.json();
       if (data.ok) {

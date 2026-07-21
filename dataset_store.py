@@ -79,7 +79,8 @@ def list_datasets() -> list:
     return out
 
 
-def create_dataset(name: str, classes: list, capture_mode: str = "video") -> dict:
+def create_dataset(name: str, classes: list, capture_mode: str = "video",
+                   study_type: str = "") -> dict:
     safe_name = sanitize_dataset_name(name)
     root = dataset_dir(safe_name)
     if os.path.isdir(root):
@@ -91,6 +92,8 @@ def create_dataset(name: str, classes: list, capture_mode: str = "video") -> dic
 
     if capture_mode not in ("video", "snapshot"):
         capture_mode = "video"
+    if study_type not in ("palatability", "attractability"):
+        study_type = ""
 
     os.makedirs(root, exist_ok=True)
     for d in _subdirs(root).values():
@@ -100,6 +103,7 @@ def create_dataset(name: str, classes: list, capture_mode: str = "video") -> dic
         "name": safe_name,
         "classes": classes,
         "capture_mode": capture_mode,
+        "study_type": study_type,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     save_meta(safe_name, meta)

@@ -66,8 +66,9 @@ def api_create_dataset():
     name = data.get("name", "")
     classes = data.get("classes", [])
     capture_mode = data.get("capture_mode", "video")
+    study_type = data.get("study_type", "")
     try:
-        meta = store.create_dataset(name, classes, capture_mode)
+        meta = store.create_dataset(name, classes, capture_mode, study_type)
     except store.DatasetError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     return jsonify({"ok": True, "dataset": meta})

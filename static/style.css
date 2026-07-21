@@ -275,6 +275,8 @@ body {
   margin-bottom: 6px;
 }
 
+.field[hidden] { display: none; }
+
 .field span {
   display: block;
   font-size: 13px;
@@ -594,6 +596,65 @@ body {
 }
 
 .ds-create .btn { width: 100%; margin-top: 6px; }
+
+/* Behavior study-type picker + behavior checkboxes */
+
+.study-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.study-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.study-option strong {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.study-option span { font-size: 11px; color: var(--muted); line-height: 1.35; }
+
+.study-option:hover { border-color: #c7ccd6; }
+
+.study-option.is-active {
+  border-color: var(--rec);
+  background: rgba(225, 29, 72, 0.05);
+  box-shadow: 0 0 0 1px var(--rec);
+}
+
+.behavior-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.behavior-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.behavior-item:hover { background: #f0f1f5; }
+
+.behavior-item input { width: 16px; height: 16px; accent-color: var(--rec); cursor: pointer; }
 
 .ds-layout--single { grid-template-columns: 1fr; }
 
