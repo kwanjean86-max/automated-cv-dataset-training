@@ -27,6 +27,31 @@ NAME_RE = re.compile(r"[^A-Za-z0-9_\-]+")
 # Every Nth labeled image goes to the validation split instead of train.
 VAL_SPLIT_EVERY = 10
 
+# Behavior study types for the "new fish behavior" pipeline, and the
+# predefined behaviors under each. Shared by the select page and the
+# server-side validation so they can't drift apart.
+STUDY_BEHAVIORS = {
+    "palatability": [
+        "Approach without capture",
+        "Pellet capture",
+        "Pellet rejection/spitting",
+        "Successful ingestion",
+        "Repeated capture/rejection",
+    ],
+    "attractability": [
+        "Exploration",
+        "Approach to Zone B1",
+        "Approach to Zone B2",
+        "Feed-Zone Occupancy",
+        "No approach",
+    ],
+}
+
+STUDY_LABELS = {
+    "palatability": ("Palatability", "How fish handle and ingest pellets"),
+    "attractability": ("Attractability", "How fish move toward the feed zone"),
+}
+
 # Lazily-loaded pretrained COCO model used only to suggest boxes while labeling.
 _coco_model = None
 # If the model can't be loaded (e.g. no internet to download the weights),
@@ -104,11 +129,28 @@ def create_dataset(name: str, classes: list, capture_mode: str = "video",
         "classes": classes,
         "capture_mode": capture_mode,
         "study_type": study_type,
+        "behavior": classes[0] if study_type else "",
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     save_meta(safe_name, meta)
     write_data_yaml(safe_name)
     return meta
+
+
+def start_behavior_dataset(study_type: str, behavior: str) -> str:
+    """Resolve the dataset for a (study type, behavior) pick, creating it
+    on first use and reusing it afterward so repeated recordings of the
+    same behavior accumulate. Returns the dataset name."""
+    if study_type not in STUDY_BEHAVIORS:
+        raise DatasetError("Unknown study type.")
+    if behavior not in STUDY_BEHAVIORS[study_type]:
+        raise DatasetError("Unknown behavior for this study type.")
+
+    safe = sanitize_dataset_name(f"{study_type}_{behavior}")
+    root = dataset_dir(safe)
+    if not os.path.isfile(os.path.join(root, "meta.json")):
+        create_dataset(safe, [behavior], "video", study_type)
+    return safe
 
 
 def delete_dataset(name: str) -> None:

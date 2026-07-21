@@ -43,6 +43,31 @@ def species_workspace_page(name):
     )
 
 
+@bp.route("/training/behavior/select/<study_type>")
+def behavior_select_page(study_type):
+    """Step 2: pick a single behavior under the chosen study type."""
+    if study_type not in store.STUDY_BEHAVIORS:
+        return render_template("behavior_study.html", studies=store.STUDY_LABELS), 404
+    label, blurb = store.STUDY_LABELS[study_type]
+    return render_template(
+        "behavior_choose.html",
+        study_type=study_type, study_label=label, study_blurb=blurb,
+        behaviors=store.STUDY_BEHAVIORS[study_type],
+    )
+
+
+@bp.route("/api/datasets/behavior_start", methods=["POST"])
+def api_behavior_start():
+    """Step 3 hand-off: create/open the dataset for a behavior pick and
+    return the workspace URL to record into."""
+    data = request.get_json(silent=True) or {}
+    try:
+        name = store.start_behavior_dataset(data.get("study_type", ""), data.get("behavior", ""))
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "name": name, "url": url_for("datasets.behavior_workspace_page", name=name)})
+
+
 @bp.route("/training/behavior/<name>")
 def behavior_workspace_page(name):
     """Workspace for the new-fish-behavior pipeline (video datasets)."""

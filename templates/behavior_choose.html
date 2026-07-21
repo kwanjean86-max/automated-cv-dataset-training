@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ study_label }} — New Fish Behavior</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('training_behavior') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>{{ study_label }} — choose a behavior</p>
+      </div>
+    </a>
+  </div>
+  <a class="btn btn--ghost btn--small" href="{{ url_for('training_behavior') }}">← Study type</a>
+</header>
+
+<main class="menu-layout">
+  <div class="menu-intro">
+    <h2>{{ study_label }}</h2>
+    <p>{{ study_blurb }}. Choose the behavior you want to record — you'll go straight to recording.</p>
+  </div>
+
+  <div class="mode-grid" id="behaviorGrid">
+    {% for behavior in behaviors %}
+    <button class="mode-card behavior-card" type="button" data-behavior="{{ behavior }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="rec-dot-static"></span>
+      </span>
+      <h3>{{ behavior }}</h3>
+      <span class="mode-card-cta">Start recording →</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  <p class="field-hint is-error" id="startError" hidden></p>
+</main>
+
+<script>
+  window.STUDY_TYPE = {{ study_type|tojson }};
+
+  (() => {
+    const grid = document.getElementById('behaviorGrid');
+    const err = document.getElementById('startError');
+    let busy = false;
+
+    grid.addEventListener('click', async (e) => {
+      const card = e.target.closest('.behavior-card');
+      if (!card || busy) return;
+      busy = true;
+      err.hidden = true;
+      const original = card.querySelector('.mode-card-cta').textContent;
+      card.querySelector('.mode-card-cta').textContent = 'Preparing…';
+      try {
+        const res = await fetch('/api/datasets/behavior_start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ study_type: window.STUDY_TYPE, behavior: card.dataset.behavior }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          window.location.href = data.url;
+        } else {
+          err.textContent = data.error || 'Could not start recording for that behavior.';
+          err.hidden = false;
+          card.querySelector('.mode-card-cta').textContent = original;
+          busy = false;
+        }
+      } catch (e2) {
+        err.textContent = 'Could not reach the server.';
+        err.hidden = false;
+        card.querySelector('.mode-card-cta').textContent = original;
+        busy = false;
+      }
+    });
+  })();
+</script>
+</body>
+</html>

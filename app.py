@@ -84,9 +84,10 @@ def training_species():
 
 @app.route("/training/behavior")
 def training_behavior():
-    """Entry point for the new-fish-behavior pipeline: create (or reopen) a
-    video dataset first, then record clips into it in the workspace."""
-    return render_template("behavior_datasets.html")
+    """Step 1 of the new-fish-behavior pipeline: pick a study type
+    (palatability or attractability)."""
+    from dataset_store import STUDY_LABELS
+    return render_template("behavior_study.html", studies=STUDY_LABELS)
 
 
 @app.route("/training/behavior/recorder")

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New Fish Behavior — Capture Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('training') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>Training — new fish behavior</p>
+      </div>
+    </a>
+  </div>
+  <a class="btn btn--ghost btn--small" href="{{ url_for('training') }}">← Training menu</a>
+</header>
+
+<main class="menu-layout">
+  <div class="menu-intro">
+    <h2>Choose a study type</h2>
+    <p>Pick what you're studying — then choose a behavior to record clips for.</p>
+  </div>
+
+  <div class="mode-grid mode-grid--two">
+    {% for key, (label, blurb) in studies.items() %}
+    <a class="mode-card" href="{{ url_for('datasets.behavior_select_page', study_type=key) }}">
+      <span class="mode-card-icon" aria-hidden="true">
+        <span class="rec-dot-static"></span>
+      </span>
+      <h3>{{ label }}</h3>
+      <p>{{ blurb }}.</p>
+      <span class="mode-card-cta">Choose behavior →</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <p class="field-hint" style="margin-top:28px;">Just need raw clips saved to a folder, without a dataset?
+    <a href="{{ url_for('behavior_recorder') }}">Open the quick recorder →</a>
+    &nbsp;·&nbsp; Browse every dataset in <a href="{{ url_for('datasets.datasets_page') }}">Dataset Studio</a>.</p>
+</main>
+
+</body>
+</html>
