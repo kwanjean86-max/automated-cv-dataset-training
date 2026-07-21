@@ -595,6 +595,8 @@ body {
 
 .ds-create .btn { width: 100%; margin-top: 6px; }
 
+.ds-layout--single { grid-template-columns: 1fr; }
+
 .ds-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

@@ -30,9 +30,12 @@ Training Mode offers two capture workflows:
   many and the interval), label them with bounding boxes, then train a YOLO model and
   try it in Test Mode. Snapshots go straight into the labeling queue — no frame
   extraction step needed.
-- **New fish behavior** — records webcam video clips, exactly as described below.
+- **New fish behavior** — the same guided pipeline for video: create a dataset (name +
+  behavior classes), record webcam clips into it, extract and label frames, then train
+  and test. A quick recorder (linked from that page) still saves ad hoc clips straight
+  to a folder without a dataset.
 
-For video recording (new fish behavior):
+For ad hoc video recording (the quick recorder):
 
 1. Click **Turn on camera** and allow camera/microphone access when your browser asks.
 2. Type the folder you want clips saved to in **Save location** (e.g. `/Users/you/datasets/faces`

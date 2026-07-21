@@ -42,7 +42,9 @@
     });
   }
 
-  btnCreateDataset.addEventListener('click', async () => {
+  // The Dataset Studio page is list-only; creation lives on the Training
+  // Mode pages, which are the only ones that render these fields.
+  if (btnCreateDataset) btnCreateDataset.addEventListener('click', async () => {
     const name = dsName.value.trim();
     const classes = dsClasses.value.split(',').map((c) => c.trim()).filter(Boolean);
     if (!name || !classes.length) {

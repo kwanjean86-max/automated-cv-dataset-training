@@ -43,6 +43,18 @@ def species_workspace_page(name):
     )
 
 
+@bp.route("/training/behavior/<name>")
+def behavior_workspace_page(name):
+    """Workspace for the new-fish-behavior pipeline (video datasets)."""
+    info = store.get_dataset_info(name)
+    return render_template(
+        "dataset_workspace.html", dataset=info,
+        capture_mode=info.get("capture_mode", "video"),
+        back_url=url_for("training_behavior"), back_label="Behavior datasets",
+        workspace_base="/training/behavior",
+    )
+
+
 @bp.route("/api/datasets", methods=["GET"])
 def api_list_datasets():
     return jsonify({"ok": True, "datasets": store.list_datasets()})

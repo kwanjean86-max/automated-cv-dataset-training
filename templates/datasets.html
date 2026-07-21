@@ -23,25 +23,14 @@
   <a class="btn btn--ghost" href="{{ url_for('menu') }}">← Back to menu</a>
 </header>
 
-<main class="ds-layout">
-  <section class="panel ds-create">
-    <h2 class="panel-title">Create a dataset</h2>
-    <label class="field">
-      <span>Dataset name</span>
-      <input type="text" id="dsName" placeholder="e.g. hand_tools" autocomplete="off" spellcheck="false">
-    </label>
-    <label class="field">
-      <span>Classes (comma-separated)</span>
-      <input type="text" id="dsClasses" placeholder="e.g. hammer, wrench, screwdriver" autocomplete="off" spellcheck="false">
-    </label>
-    <p class="field-hint" id="dsCreateHint">Each class gets its own label used for detection.</p>
-    <button class="btn btn--rec" id="btnCreateDataset" type="button">Create dataset</button>
-  </section>
-
+<main class="ds-layout ds-layout--single">
   <section class="ds-list">
     <h2 class="panel-title">Your datasets</h2>
+    <p class="field-hint">All datasets — snapshot and video — in one place. New datasets are created from
+      <a href="{{ url_for('training') }}">Training Mode</a>: snapshot datasets under <em>New fish species</em>,
+      video datasets under <em>New fish behavior</em>.</p>
     <div class="ds-grid" id="dsGrid">
-      <p class="clip-log-empty" id="dsEmpty">No datasets yet — create one to get started.</p>
+      <p class="clip-log-empty" id="dsEmpty">No datasets yet — create one from Training Mode to get started.</p>
     </div>
   </section>
 </main>

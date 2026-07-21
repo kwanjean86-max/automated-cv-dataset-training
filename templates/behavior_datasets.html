@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New Fish Behavior — Capture Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="brand-link" href="{{ url_for('training') }}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>Capture Studio</h1>
+        <p>Training — new fish behavior</p>
+      </div>
+    </a>
+  </div>
+  <a class="btn btn--ghost" href="{{ url_for('training') }}">← Training menu</a>
+</header>
+
+<main class="ds-layout">
+  <section class="panel ds-create">
+    <h2 class="panel-title">Start a new behavior dataset</h2>
+    <label class="field">
+      <span>Dataset name</span>
+      <input type="text" id="dsName" placeholder="e.g. feeding_behavior" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">
+      <span>Classes (comma-separated)</span>
+      <input type="text" id="dsClasses" placeholder="e.g. feeding, chasing, resting" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="field-hint" id="dsCreateHint">One class per behavior you want the model to recognize.</p>
+    <button class="btn btn--rec" id="btnCreateDataset" type="button">Create &amp; start recording</button>
+    <p class="field-hint" style="margin-top:14px;">Just need raw clips saved to a folder, without a dataset?
+      <a href="{{ url_for('behavior_recorder') }}">Open the quick recorder →</a></p>
+  </section>
+
+  <section class="ds-list">
+    <h2 class="panel-title">Continue an existing behavior dataset</h2>
+    <div class="ds-grid" id="dsGrid">
+      <p class="clip-log-empty" id="dsEmpty">No datasets yet — create one to get started.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+  window.WORKSPACE_BASE = '/training/behavior';
+  window.DATASET_CREATE_MODE = 'video';
+</script>
+<script src="{{ url_for('static', filename='datasets_list.js') }}"></script>
+</body>
+</html>

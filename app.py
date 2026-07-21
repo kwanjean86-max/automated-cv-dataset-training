@@ -84,6 +84,15 @@ def training_species():
 
 @app.route("/training/behavior")
 def training_behavior():
+    """Entry point for the new-fish-behavior pipeline: create (or reopen) a
+    video dataset first, then record clips into it in the workspace."""
+    return render_template("behavior_datasets.html")
+
+
+@app.route("/training/behavior/recorder")
+def behavior_recorder():
+    """The original ad hoc recorder: saves clips straight to a folder on
+    disk without creating a dataset."""
     return render_template("training.html", default_dir=DEFAULT_SAVE_DIR)
 
 
