@@ -30,6 +30,9 @@
     </button>
     <button class="ds-tab" data-tab="label" type="button">Label</button>
     <button class="ds-tab" data-tab="train" type="button">Train &amp; Test</button>
+    {% if dataset.study_type and capture_mode == 'video' %}
+    <button class="ds-tab" data-tab="analyze" type="button">Analyze</button>
+    {% endif %}
   </nav>
 
   <!-- ---------- Capture tab ---------- -->
@@ -84,6 +87,16 @@
         <button class="btn btn--rec btn--golabel" id="btnGoLabel" type="button" hidden>
           Snapshots ready — label them now →
         </button>
+
+        <h2 class="panel-title panel-title--spaced">Import images</h2>
+        <p class="field-hint">Already have images (e.g. downloaded from an online dataset)? Browse to the
+          folder and import them straight into the labeling queue.</p>
+        <div class="dir-input-row">
+          <input type="text" id="importDir" placeholder="Folder containing images" autocomplete="off" spellcheck="false">
+          <button class="btn btn--ghost" id="btnImportBrowse" type="button">Browse…</button>
+        </div>
+        <button class="btn btn--ghost" id="btnImport" type="button" style="width:100%;margin-top:8px;" disabled>Import images</button>
+        <p class="field-hint" id="importStatus"></p>
         {% else %}
         <h2 class="panel-title">Recording for this dataset</h2>
         <p class="field-hint">Clips save straight into this dataset's <code>raw_clips/</code> folder. Once you have
@@ -199,6 +212,74 @@
       </div>
     </div>
   </section>
+
+  {% if dataset.study_type and capture_mode == 'video' %}
+  <!-- ---------- Analyze tab (behavior video datasets) ---------- -->
+  <section class="ds-tab-panel" data-panel="analyze" hidden>
+    <div class="train-layout">
+      <div class="panel">
+        <h2 class="panel-title">Run detector on a recording</h2>
+        <label class="field">
+          <span>Detector model (from New fish species)</span>
+          <select id="analyzeModel"><option value="">Loading…</option></select>
+        </label>
+        <label class="field"><span>Recorded clip</span></label>
+        <div class="dir-input-row">
+          <select id="analyzeClip"><option value="">Loading…</option></select>
+          <button class="btn btn--ghost btn--small" id="btnAnalyzeBrowse" type="button"
+                  title="Analyze a video file from anywhere on this computer">Browse…</button>
+        </div>
+        <p class="field-hint" id="analyzeClipChosen" hidden></p>
+        <label class="field">
+          <span>Confidence: <strong id="analyzeConfVal">25%</strong></span>
+          <input type="range" id="analyzeConf" min="5" max="90" step="5" value="25">
+        </label>
+        <label class="field">
+          <span>Sample rate: <strong id="analyzeFpsVal">5</strong> frames/sec</span>
+          <input type="range" id="analyzeFps" min="1" max="15" step="1" value="5">
+        </label>
+        <button class="btn btn--rec" id="btnAnalyzeRun" type="button" disabled>Run detector</button>
+        <p class="field-hint" id="analyzeStatus">Pick a species model and a recorded clip.</p>
+
+        <div id="captureControls" hidden>
+          <h2 class="panel-title panel-title--spaced">Capture rule</h2>
+          <label class="field">
+            <span>Pellet–head overlap allowance: <strong id="ovMarginVal">15%</strong></span>
+            <input type="range" id="ovMargin" min="0" max="60" step="5" value="15">
+          </label>
+          <label class="field">
+            <span>Pellet gone for: <strong id="goneSecVal">0.5</strong> s</span>
+            <input type="range" id="goneSec" min="0.2" max="2" step="0.1" value="0.5">
+          </label>
+          <p class="field-hint">A <strong>capture</strong> = a pellet overlapping the head box, then gone for
+            this long. Adjust and the captures below update instantly (no re-run).</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">Detections &amp; captures</h2>
+
+        <div id="analyzeReplay" hidden>
+          <div class="analyze-video-wrap">
+            <video id="analyzeVideo" playsinline controls></video>
+            <canvas id="analyzeOverlay"></canvas>
+            <div class="analyze-flash" id="analyzeFlash" hidden>🎯 PELLET CAPTURED</div>
+          </div>
+          <p class="field-hint" style="margin-top:10px;"><strong id="captureCount">0 captures</strong> detected —
+            click a timestamp to jump to it.</p>
+          <ol class="clip-log" id="captureList">
+            <li class="clip-log-empty" id="captureEmpty">No captures with the current settings.</li>
+          </ol>
+        </div>
+
+        <div id="analyzeResults">
+          <p class="field-hint">Run the detector to replay the clip with boxes drawn and pellet captures
+            flagged. Green boxes = pellet, red = head, blue = fish.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
 </main>
 
 <script>
@@ -208,6 +289,7 @@
 </script>
 <script src="{{ url_for('static', filename='camera.js') }}"></script>
 <script src="{{ url_for('static', filename='annotate.js') }}"></script>
+<script src="{{ url_for('static', filename='dirbrowser.js') }}"></script>
 <script src="{{ url_for('static', filename='dataset.js') }}"></script>
 </body>
 </html>

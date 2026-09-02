@@ -59,6 +59,10 @@ def list_dir():
     if not raw:
         raw = os.path.expanduser("~")
 
+    # When picking a file, the caller passes the extensions to show
+    # (e.g. [".mp4", ".webm"]); otherwise only folders are listed.
+    exts = tuple(e.lower() for e in (data.get("exts") or []))
+
     path = os.path.abspath(os.path.expanduser(os.path.expandvars(raw)))
     if not os.path.isdir(path):
         return jsonify({"ok": False, "error": f"Not a folder: {path}"}), 400
@@ -71,6 +75,7 @@ def list_dir():
         return jsonify({"ok": False, "error": str(exc)}), 400
 
     entries = []
+    files = []
     for name in sorted(names, key=str.lower):
         # Skip hidden/system clutter (.git, $RECYCLE.BIN, ...). The user can
         # still reach a hidden folder by typing its path in the text field.
@@ -80,6 +85,8 @@ def list_dir():
         try:
             if os.path.isdir(full) and not os.path.islink(full):
                 entries.append({"name": name, "path": full})
+            elif exts and os.path.isfile(full) and name.lower().endswith(exts):
+                files.append({"name": name, "path": full})
         except OSError:
             continue
 
@@ -93,6 +100,7 @@ def list_dir():
         "parent": parent,
         "sep": os.sep,
         "entries": entries,
+        "files": files,
         "drives": _list_drives(),
         "places": _quick_access(),
     })

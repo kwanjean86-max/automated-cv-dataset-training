@@ -52,6 +52,12 @@ STUDY_LABELS = {
     "attractability": ("Attractability", "How fish move toward the feed zone"),
 }
 
+# Behaviors that are actually implemented today. Everything else in
+# STUDY_BEHAVIORS is shown as "coming soon" and can't be opened yet.
+ENABLED_BEHAVIORS = {
+    ("palatability", "Pellet capture"),
+}
+
 # Lazily-loaded pretrained COCO model used only to suggest boxes while labeling.
 _coco_model = None
 # If the model can't be loaded (e.g. no internet to download the weights),
@@ -145,6 +151,8 @@ def start_behavior_dataset(study_type: str, behavior: str) -> str:
         raise DatasetError("Unknown study type.")
     if behavior not in STUDY_BEHAVIORS[study_type]:
         raise DatasetError("Unknown behavior for this study type.")
+    if (study_type, behavior) not in ENABLED_BEHAVIORS:
+        raise DatasetError("This behavior isn't available yet — coming soon.")
 
     safe = sanitize_dataset_name(f"{study_type}_{behavior}")
     root = dataset_dir(safe)
@@ -365,6 +373,37 @@ def extract_frames(name: str, fps: float = 1.0) -> int:
             f.write(str(time.time()))
 
     return written
+
+
+IMPORT_IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+
+
+def import_images_from_folder(name: str, folder: str) -> int:
+    """Copy image files from a folder on disk into a dataset's labeling
+    queue (frames_pending/). Used to bring in externally-sourced images
+    (e.g. a downloaded dataset) for labeling. Returns the count imported."""
+    root = dataset_dir(name)  # validates the dataset name / path
+    frames_dir = _subdirs(root)["frames_pending"]
+    os.makedirs(frames_dir, exist_ok=True)
+
+    folder = os.path.abspath(os.path.expanduser(os.path.expandvars((folder or "").strip())))
+    if not folder or not os.path.isdir(folder):
+        raise DatasetError("That folder does not exist on this computer.")
+
+    imported = 0
+    for fn in sorted(os.listdir(folder)):
+        if not fn.lower().endswith(IMPORT_IMAGE_EXTS):
+            continue
+        src = os.path.join(folder, fn)
+        if not os.path.isfile(src):
+            continue
+        stem, ext = os.path.splitext(fn)
+        safe = NAME_RE.sub("_", stem).strip("_") or "img"
+        dst = os.path.join(frames_dir, f"import_{safe}_{uuid.uuid4().hex[:6]}{ext.lower()}")
+        shutil.copy2(src, dst)
+        imported += 1
+
+    return imported
 
 
 def list_pending_frames(name: str) -> list:

@@ -14,6 +14,7 @@
       panels.forEach((p) => { p.hidden = p.dataset.panel !== tab.dataset.tab; });
       if (tab.dataset.tab === 'label') loadNextFrame();
       if (tab.dataset.tab === 'train') loadModels();
+      if (tab.dataset.tab === 'analyze') loadAnalyze();
     });
   });
 
@@ -94,6 +95,55 @@
     btnGoLabel.addEventListener('click', () => {
       btnGoLabel.hidden = true;
       document.querySelector('.ds-tab[data-tab="label"]').click();
+    });
+
+    // ----- Import images from a folder on disk into the labeling queue -----
+    const importDir = document.getElementById('importDir');
+    const btnImportBrowse = document.getElementById('btnImportBrowse');
+    const btnImport = document.getElementById('btnImport');
+    const importStatus = document.getElementById('importStatus');
+
+    function updateImportState() {
+      btnImport.disabled = !importDir.value.trim();
+    }
+    importDir.addEventListener('input', updateImportState);
+
+    if (btnImportBrowse && window.DirBrowser) {
+      btnImportBrowse.addEventListener('click', () => {
+        DirBrowser.open({
+          initialPath: importDir.value.trim(),
+          onSelect: (path) => { importDir.value = path; updateImportState(); },
+        });
+      });
+    }
+
+    btnImport.addEventListener('click', async () => {
+      btnImport.disabled = true;
+      importStatus.textContent = 'Importing…';
+      importStatus.className = 'field-hint';
+      try {
+        const res = await fetch(`${apiBase}/import_images`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder: importDir.value.trim() }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          importStatus.textContent = `Imported ${data.imported} image(s) into the labeling queue.`;
+          if (data.imported > 0) {
+            btnGoLabel.textContent = `${data.imported} image${data.imported === 1 ? '' : 's'} ready — label ${data.imported === 1 ? 'it' : 'them'} now →`;
+            btnGoLabel.hidden = false;
+          }
+        } else {
+          importStatus.textContent = data.error || 'Could not import from that folder.';
+          importStatus.className = 'field-hint is-error';
+        }
+      } catch (err) {
+        importStatus.textContent = 'Could not reach the server.';
+        importStatus.className = 'field-hint is-error';
+      } finally {
+        updateImportState();
+      }
     });
 
     onCameraReady = (ready) => { btnCapture.disabled = !ready; };
@@ -581,4 +631,343 @@
   }
 
   loadModels();
+
+  // ---------- Analyze tab (behavior video datasets only) ----------
+
+  const analyzeModel = document.getElementById('analyzeModel');
+  const analyzeClip = document.getElementById('analyzeClip');
+  const analyzeClipChosen = document.getElementById('analyzeClipChosen');
+  const btnAnalyzeBrowse = document.getElementById('btnAnalyzeBrowse');
+  const analyzeConf = document.getElementById('analyzeConf');
+  const analyzeConfVal = document.getElementById('analyzeConfVal');
+  const analyzeFps = document.getElementById('analyzeFps');
+  const analyzeFpsVal = document.getElementById('analyzeFpsVal');
+  const btnAnalyzeRun = document.getElementById('btnAnalyzeRun');
+  const analyzeStatus = document.getElementById('analyzeStatus');
+  const analyzeResults = document.getElementById('analyzeResults');
+  // Stage B/C: capture rule + replay
+  const captureControls = document.getElementById('captureControls');
+  const ovMargin = document.getElementById('ovMargin');
+  const ovMarginVal = document.getElementById('ovMarginVal');
+  const goneSec = document.getElementById('goneSec');
+  const goneSecVal = document.getElementById('goneSecVal');
+  const analyzeReplay = document.getElementById('analyzeReplay');
+  const analyzeVideo = document.getElementById('analyzeVideo');
+  const analyzeOverlay = document.getElementById('analyzeOverlay');
+  const analyzeFlash = document.getElementById('analyzeFlash');
+  const captureCount = document.getElementById('captureCount');
+  const captureList = document.getElementById('captureList');
+
+  const BOX_COLORS = { fish: '#1d4ed8', head: '#e11d48', pellet: '#059669' };
+
+  let analyzeLoaded = false;
+  let analyzeBrowsedPath = '';
+  // Cached from the last detector run so the capture rule + overlay run
+  // client-side without hitting the server again.
+  let analyzeFrames = [];
+  let analyzeSampleFps = 5;
+  let analyzeCaptures = [];
+  let overlayDrawing = false;
+
+  if (analyzeModel) {
+    analyzeConf.addEventListener('input', () => { analyzeConfVal.textContent = `${analyzeConf.value}%`; });
+    analyzeFps.addEventListener('input', () => { analyzeFpsVal.textContent = analyzeFps.value; });
+    ovMargin.addEventListener('input', () => { ovMarginVal.textContent = `${ovMargin.value}%`; recomputeCaptures(); });
+    goneSec.addEventListener('input', () => { goneSecVal.textContent = goneSec.value; recomputeCaptures(); });
+    analyzeModel.addEventListener('change', updateAnalyzeRunState);
+    // Choosing a recorded clip clears any browsed file, and vice versa —
+    // only one source is used at a time.
+    analyzeClip.addEventListener('change', () => {
+      if (analyzeClip.value) {
+        analyzeBrowsedPath = '';
+        analyzeClipChosen.hidden = true;
+      }
+      updateAnalyzeRunState();
+    });
+    if (btnAnalyzeBrowse && window.DirBrowser) {
+      btnAnalyzeBrowse.addEventListener('click', () => {
+        DirBrowser.open({
+          initialPath: analyzeBrowsedPath,
+          pickFiles: ['.mp4', '.webm', '.mov', '.avi', '.mkv', '.m4v'],
+          onSelect: (path) => {
+            analyzeBrowsedPath = path;
+            const base = path.split(/[\\/]/).pop();
+            analyzeClipChosen.textContent = `Analyzing file: ${base}`;
+            analyzeClipChosen.hidden = false;
+            analyzeClip.value = '';   // browsed file takes over from the dropdown
+            updateAnalyzeRunState();
+          },
+        });
+      });
+    }
+    btnAnalyzeRun.addEventListener('click', runAnalyze);
+  }
+
+  function updateAnalyzeRunState() {
+    btnAnalyzeRun.disabled = !analyzeModel.value || !(analyzeClip.value || analyzeBrowsedPath);
+  }
+
+  async function loadAnalyze() {
+    if (analyzeLoaded) return;
+    analyzeLoaded = true;
+    await Promise.all([loadSpeciesModels(), loadClips()]);
+    updateAnalyzeRunState();
+  }
+
+  async function loadSpeciesModels() {
+    try {
+      const res = await fetch('/api/datasets');
+      const data = await res.json();
+      // "New fish species" datasets are the snapshot ones with no study type.
+      const species = (data.datasets || []).filter(
+        (d) => d.capture_mode === 'snapshot' && !d.study_type && (d.models || []).length);
+      analyzeModel.innerHTML = '';
+      if (!species.length) {
+        analyzeModel.innerHTML = '<option value="">No species models trained yet</option>';
+        return;
+      }
+      analyzeModel.innerHTML = '<option value="">Choose a detector…</option>';
+      species.forEach((d) => {
+        d.models.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = `${d.name}::${m.run_name}`;
+          opt.textContent = `${d.name} · ${m.run_name}`;
+          analyzeModel.appendChild(opt);
+        });
+      });
+    } catch (err) {
+      analyzeModel.innerHTML = '<option value="">Could not load models</option>';
+    }
+  }
+
+  async function loadClips() {
+    try {
+      const res = await fetch(`${apiBase}/clips`);
+      const data = await res.json();
+      const clips = (data.ok && data.clips) || [];
+      analyzeClip.innerHTML = '';
+      if (!clips.length) {
+        analyzeClip.innerHTML = '<option value="">No clips recorded yet</option>';
+        return;
+      }
+      analyzeClip.innerHTML = '<option value="">Choose a clip…</option>';
+      clips.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        analyzeClip.appendChild(opt);
+      });
+    } catch (err) {
+      analyzeClip.innerHTML = '<option value="">Could not load clips</option>';
+    }
+  }
+
+  async function runAnalyze() {
+    const [modelDataset, modelRun] = analyzeModel.value.split('::');
+    btnAnalyzeRun.disabled = true;
+    analyzeStatus.textContent = 'Running the detector over the clip — this can take a moment…';
+    analyzeStatus.className = 'field-hint';
+    try {
+      const res = await fetch('/api/analyze_clip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clip_dataset: DATASET_NAME,
+          clip: analyzeClip.value,
+          clip_path: analyzeBrowsedPath,
+          model_dataset: modelDataset,
+          model_run: modelRun,
+          conf: analyzeConf.value / 100,
+          sample_fps: parseInt(analyzeFps.value, 10),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        renderAnalyzeSummary(data);
+        setupReplay(data, modelDataset, modelRun);
+        analyzeStatus.textContent = 'Done.';
+      } else {
+        analyzeStatus.textContent = data.error || 'Detection failed.';
+        analyzeStatus.className = 'field-hint is-error';
+      }
+    } catch (err) {
+      analyzeStatus.textContent = 'Could not reach the server.';
+      analyzeStatus.className = 'field-hint is-error';
+    } finally {
+      updateAnalyzeRunState();
+    }
+  }
+
+  function renderAnalyzeSummary(data) {
+    const counts = data.class_counts || {};
+    // Show the DETECTOR's classes (fish/head/pellet), not the behavior
+    // dataset's class — fall back to whatever was actually detected.
+    const detectorClasses = (data.classes && data.classes.length)
+      ? data.classes : Object.keys(counts);
+    const framesWith = (label) => data.frames.filter(
+      (f) => f.detections.some((d) => d.label === label)).length;
+    const classRows = detectorClasses.map((c) => {
+      const total = counts[c] || 0;
+      const inFrames = framesWith(c);
+      const pct = data.sampled_frames ? Math.round((inFrames / data.sampled_frames) * 100) : 0;
+      return `<li class="clip-item"><span class="clip-item-name">${c}</span>
+        <span class="clip-item-meta">${total} detections · seen in ${inFrames}/${data.sampled_frames} sampled frames (${pct}%)</span></li>`;
+    }).join('');
+    analyzeResults.innerHTML = `
+      <p class="field-hint">Sampled ${data.sampled_frames} of ${data.total_frames} frames
+        (${data.sample_fps || analyzeFps.value}/sec at ${Math.round(data.src_fps)} fps source).</p>
+      <ol class="clip-log">${classRows}</ol>
+      <p class="field-hint" style="margin-top:10px;">If a class is rarely seen, the detector needs more
+        labeled examples of it — add frames to the species dataset and retrain.</p>`;
+  }
+
+  // ---------- Stage B/C: capture rule + video replay ----------
+
+  function setupReplay(data, modelDataset, modelRun) {
+    analyzeFrames = data.frames || [];
+    analyzeSampleFps = data.sample_fps || parseInt(analyzeFps.value, 10) || 5;
+
+    // Point the <video> at the same clip the detector just processed.
+    const src = analyzeBrowsedPath
+      ? `/api/clip_video?path=${encodeURIComponent(analyzeBrowsedPath)}`
+      : `/api/clip_video?dataset=${encodeURIComponent(DATASET_NAME)}&clip=${encodeURIComponent(analyzeClip.value)}`;
+    analyzeVideo.src = src;
+
+    captureControls.hidden = false;
+    analyzeReplay.hidden = false;
+    recomputeCaptures();
+    drawOverlay();
+  }
+
+  function fmtTime(t) {
+    const m = Math.floor(t / 60);
+    const s = (t % 60).toFixed(1).padStart(4, '0');
+    return `${String(m).padStart(2, '0')}:${s}`;
+  }
+
+  function recomputeCaptures() {
+    if (!analyzeFrames.length) return;
+    const margin = (parseInt(ovMargin.value, 10) || 0) / 100;
+    const goneFrames = Math.max(1, Math.round((parseFloat(goneSec.value) || 0.5) * analyzeSampleFps));
+
+    const caps = [];
+    let armed = false;   // a pellet was overlapping the head (capture candidate)
+    let goneCount = 0;
+    let lastHead = null; // remember the head box — a pellet at the mouth
+                         // occludes the head, so it often isn't detected in the
+                         // very frames we care about. The fish is roughly still
+                         // during a bite, so the last known head box is valid.
+    analyzeFrames.forEach((fr) => {
+      const heads = fr.detections.filter((d) => d.label === 'head');
+      const head = heads.sort((a, b) => b.confidence - a.confidence)[0];
+      if (head) lastHead = head;
+
+      let atHead = false;
+      if (lastHead) {
+        // Head box expanded by the overlap allowance on every side.
+        const hx0 = lastHead.x - margin * lastHead.width;
+        const hy0 = lastHead.y - margin * lastHead.height;
+        const hx1 = lastHead.x + lastHead.width * (1 + margin);
+        const hy1 = lastHead.y + lastHead.height * (1 + margin);
+        atHead = fr.detections.some((d) => {
+          if (d.label !== 'pellet') return false;
+          const cx = d.x + d.width / 2;
+          const cy = d.y + d.height / 2;
+          return cx >= hx0 && cx <= hx1 && cy >= hy0 && cy <= hy1;
+        });
+      }
+      if (atHead) {
+        armed = true;
+        goneCount = 0;               // pellet still at head -> reset the gone timer
+      } else if (armed) {
+        goneCount += 1;
+        if (goneCount >= goneFrames) {
+          caps.push({ t: fr.t });    // pellet was at head, then stayed gone -> capture
+          armed = false;
+          goneCount = 0;
+        }
+      }
+    });
+    analyzeCaptures = caps;
+    renderCaptures();
+  }
+
+  function renderCaptures() {
+    captureCount.textContent = `${analyzeCaptures.length} capture${analyzeCaptures.length === 1 ? '' : 's'}`;
+    captureList.innerHTML = '';
+    if (!analyzeCaptures.length) {
+      const li = document.createElement('li');
+      li.className = 'clip-log-empty';
+      li.textContent = 'No captures with the current settings.';
+      captureList.appendChild(li);
+      return;
+    }
+    analyzeCaptures.forEach((c, i) => {
+      const li = document.createElement('li');
+      li.className = 'clip-item capture-item';
+      li.innerHTML = `<span class="clip-item-name">🎯 Capture ${i + 1}</span><span class="clip-item-meta">at ${fmtTime(c.t)}</span>`;
+      li.addEventListener('click', () => { analyzeVideo.currentTime = Math.max(0, c.t - 0.3); analyzeVideo.play(); });
+      captureList.appendChild(li);
+    });
+  }
+
+  function frameAt(t) {
+    // Last sampled frame at or before the current time.
+    let match = null;
+    for (const fr of analyzeFrames) {
+      if (fr.t <= t + 1e-3) match = fr; else break;
+    }
+    return match;
+  }
+
+  function drawOverlay() {
+    const v = analyzeVideo;
+    const cv = analyzeOverlay;
+    const w = v.clientWidth;
+    const h = v.clientHeight;
+    if (!w || !h) return;
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const fr = frameAt(v.currentTime);
+    if (fr) {
+      ctx.lineWidth = 2;
+      ctx.font = '12px monospace';
+      fr.detections.forEach((d) => {
+        const x = d.x * w;
+        const y = d.y * h;
+        const bw = d.width * w;
+        const bh = d.height * h;
+        const color = BOX_COLORS[d.label] || '#f59e0b';
+        ctx.strokeStyle = color;
+        ctx.strokeRect(x, y, bw, bh);
+        const label = `${d.label} ${Math.round(d.confidence * 100)}%`;
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, Math.max(0, y - 15), tw + 6, 14);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, x + 3, Math.max(11, y - 4));
+      });
+    }
+
+    // Flash when we're within a moment of a capture.
+    const near = analyzeCaptures.some((c) => Math.abs(c.t - v.currentTime) < 0.4);
+    analyzeFlash.hidden = !near;
+  }
+
+  if (analyzeVideo) {
+    const loop = () => {
+      if (!overlayDrawing) return;
+      drawOverlay();
+      requestAnimationFrame(loop);
+    };
+    analyzeVideo.addEventListener('play', () => { overlayDrawing = true; loop(); });
+    analyzeVideo.addEventListener('pause', () => { overlayDrawing = false; drawOverlay(); });
+    analyzeVideo.addEventListener('ended', () => { overlayDrawing = false; });
+    analyzeVideo.addEventListener('seeked', drawOverlay);
+    analyzeVideo.addEventListener('loadeddata', drawOverlay);
+    window.addEventListener('resize', drawOverlay);
+  }
 })();

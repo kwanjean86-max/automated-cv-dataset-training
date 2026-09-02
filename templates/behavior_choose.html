@@ -31,12 +31,18 @@
 
   <div class="mode-grid" id="behaviorGrid">
     {% for behavior in behaviors %}
-    <button class="mode-card behavior-card" type="button" data-behavior="{{ behavior }}">
+    <button class="mode-card behavior-card {{ '' if behavior.enabled else 'is-disabled' }}"
+            type="button" data-behavior="{{ behavior.name }}"
+            {{ 'data-enabled="1"' if behavior.enabled else 'disabled' }}>
       <span class="mode-card-icon" aria-hidden="true">
         <span class="rec-dot-static"></span>
       </span>
-      <h3>{{ behavior }}</h3>
+      <h3>{{ behavior.name }}</h3>
+      {% if behavior.enabled %}
       <span class="mode-card-cta">Start recording →</span>
+      {% else %}
+      <span class="mode-card-cta coming-soon">Coming soon</span>
+      {% endif %}
     </button>
     {% endfor %}
   </div>
@@ -55,6 +61,7 @@
     grid.addEventListener('click', async (e) => {
       const card = e.target.closest('.behavior-card');
       if (!card || busy) return;
+      if (!card.dataset.enabled) return;  // "coming soon" — do nothing
       busy = true;
       err.hidden = true;
       const original = card.querySelector('.mode-card-cta').textContent;

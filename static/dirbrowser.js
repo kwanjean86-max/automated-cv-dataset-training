@@ -26,6 +26,10 @@ window.DirBrowser = (() => {
   const PLACE_ICON =
     '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
     '<path fill="#4c8ede" d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/></svg>';
+  const FILE_ICON =
+    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+    '<path fill="#7c8aa0" d="M6 2h8l4 4v16a0 0 0 0 1 0 0H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/>' +
+    '<path fill="#aeb8c7" d="M14 2l4 4h-4z"/></svg>';
 
   let overlay = null;
   let els = {};
@@ -35,6 +39,8 @@ window.DirBrowser = (() => {
   let parentPath = null;
   let selectedPath = null;
   let selectedName = '';
+  let selectedIsFile = false;
+  let pickFiles = null;   // array of extensions when picking a file, else null
   let backStack = [];
   let fwdStack = [];
   let onSelectCb = null;
@@ -49,7 +55,7 @@ window.DirBrowser = (() => {
     overlay.innerHTML = `
       <div class="dbx-window" role="dialog" aria-modal="true" aria-label="Select folder">
         <div class="dbx-titlebar">
-          <span class="dbx-title">${FOLDER_ICON} Select Folder</span>
+          <span class="dbx-title">${FOLDER_ICON} <span class="dbx-title-text">Select Folder</span></span>
           <button class="dbx-x" type="button" title="Close" aria-label="Close">&#10005;</button>
         </div>
         <div class="dbx-toolbar">
@@ -90,6 +96,7 @@ window.DirBrowser = (() => {
       drives: overlay.querySelector('.dbx-side-drives'),
       main: overlay.querySelector('.dbx-main'),
       status: overlay.querySelector('.dbx-status'),
+      titleText: overlay.querySelector('.dbx-title-text'),
       folderName: overlay.querySelector('.dbx-folder-name'),
       newFolder: overlay.querySelector('.dbx-newfolder'),
       select: overlay.querySelector('.dbx-select'),
@@ -115,7 +122,7 @@ window.DirBrowser = (() => {
     const res = await fetch(LIST_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path }),
+      body: JSON.stringify({ path, exts: pickFiles || [] }),
     });
     return res.json();
   }
@@ -148,13 +155,14 @@ window.DirBrowser = (() => {
     sep = data.sep;
     selectedPath = null;
     selectedName = '';
+    selectedIsFile = false;
 
     renderCrumbs(data.path);
     if (!sidebarBuilt) {
       renderSidebar(data);
       sidebarBuilt = true;
     }
-    renderList(data.entries);
+    renderList(data.entries, data.files || []);
     updateNavButtons();
     updateFooter();
   }
@@ -214,29 +222,48 @@ window.DirBrowser = (() => {
     return btn;
   }
 
-  function renderList(entries) {
+  function renderList(entries, files) {
     els.main.innerHTML = '';
-    if (!entries.length) {
+    files = files || [];
+    if (!entries.length && !files.length) {
       const empty = document.createElement('div');
       empty.className = 'dbx-empty';
-      empty.textContent = 'This folder has no subfolders. Click "Select Folder" to use it.';
+      empty.textContent = pickFiles
+        ? 'No matching files or subfolders here.'
+        : 'This folder has no subfolders. Click "Select Folder" to use it.';
       els.main.appendChild(empty);
       return;
     }
+
+    const selectRow = (row, path, name, isFile) => {
+      els.main.querySelectorAll('.dbx-row.is-selected').forEach((r) => r.classList.remove('is-selected'));
+      row.classList.add('is-selected');
+      selectedPath = path;
+      selectedName = name;
+      selectedIsFile = isFile;
+      updateFooter();
+    };
+
     entries.forEach((entry) => {
       const row = document.createElement('div');
       row.className = 'dbx-row';
       row.innerHTML = `${FOLDER_ICON}<span class="dbx-row-name"></span>`;
       row.querySelector('.dbx-row-name').textContent = entry.name;
       row.title = entry.path;
-      row.addEventListener('click', () => {
-        els.main.querySelectorAll('.dbx-row.is-selected').forEach((r) => r.classList.remove('is-selected'));
-        row.classList.add('is-selected');
-        selectedPath = entry.path;
-        selectedName = entry.name;
-        updateFooter();
-      });
+      row.addEventListener('click', () => selectRow(row, entry.path, entry.name, false));
       row.addEventListener('dblclick', () => navigate(entry.path));
+      els.main.appendChild(row);
+    });
+
+    // Files only appear in file-pick mode.
+    files.forEach((file) => {
+      const row = document.createElement('div');
+      row.className = 'dbx-row dbx-row--file';
+      row.innerHTML = `${FILE_ICON}<span class="dbx-row-name"></span>`;
+      row.querySelector('.dbx-row-name').textContent = file.name;
+      row.title = file.path;
+      row.addEventListener('click', () => selectRow(row, file.path, file.name, true));
+      row.addEventListener('dblclick', confirmSelection);
       els.main.appendChild(row);
     });
   }
@@ -298,6 +325,11 @@ window.DirBrowser = (() => {
   }
 
   function confirmSelection() {
+    // In file-pick mode you must actually choose a file.
+    if (pickFiles && !selectedIsFile) {
+      setStatus('Select a video file, or double-click one.');
+      return;
+    }
     const path = selectedPath || currentPath;
     const cb = onSelectCb;
     close();
@@ -311,9 +343,13 @@ window.DirBrowser = (() => {
 
   // ---------- Public API ----------
 
-  function open({ initialPath = '', onSelect = null } = {}) {
+  function open({ initialPath = '', onSelect = null, pickFiles: exts = null } = {}) {
     if (!overlay) buildDom();
     onSelectCb = onSelect;
+    pickFiles = (exts && exts.length) ? exts.map((e) => e.toLowerCase()) : null;
+    els.titleText.textContent = pickFiles ? 'Select File' : 'Select Folder';
+    els.select.textContent = pickFiles ? 'Select' : 'Select Folder';
+    els.newFolder.style.display = pickFiles ? 'none' : '';
     backStack = [];
     fwdStack = [];
     currentPath = '';

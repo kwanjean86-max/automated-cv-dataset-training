@@ -49,10 +49,14 @@ def behavior_select_page(study_type):
     if study_type not in store.STUDY_BEHAVIORS:
         return render_template("behavior_study.html", studies=store.STUDY_LABELS), 404
     label, blurb = store.STUDY_LABELS[study_type]
+    behaviors = [
+        {"name": b, "enabled": (study_type, b) in store.ENABLED_BEHAVIORS}
+        for b in store.STUDY_BEHAVIORS[study_type]
+    ]
     return render_template(
         "behavior_choose.html",
         study_type=study_type, study_label=label, study_blurb=blurb,
-        behaviors=store.STUDY_BEHAVIORS[study_type],
+        behaviors=behaviors,
     )
 
 
@@ -158,6 +162,46 @@ def api_save_snapshot(name):
     })
 
 
+_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".avi", ".mkv", ".m4v")
+
+
+@bp.route("/api/clip_video")
+def api_clip_video():
+    """Stream a clip to the browser for the Analyze replay — either a
+    recorded clip (dataset+clip) or any video file the user browsed to
+    (path). Range requests are enabled so the <video> element can seek."""
+    from flask import send_file, abort
+    path = (request.args.get("path") or "").strip()
+    dataset = request.args.get("dataset", "")
+    clip = os.path.basename(request.args.get("clip", ""))
+    if path:
+        full = os.path.abspath(os.path.expanduser(path))
+    elif dataset and clip:
+        try:
+            full = os.path.join(store.dataset_dir(dataset), "raw_clips", clip)
+        except store.DatasetError:
+            abort(404)
+    else:
+        abort(400)
+    if not os.path.isfile(full) or not full.lower().endswith(_VIDEO_EXTS):
+        abort(404)
+    return send_file(full, conditional=True)
+
+
+@bp.route("/api/datasets/<name>/clips")
+def api_list_clips(name):
+    """List the recorded video clips in a dataset (for the Analyze step)."""
+    try:
+        store.load_meta(name)
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    clips_dir = os.path.join(store.dataset_dir(name), "raw_clips")
+    clips = []
+    if os.path.isdir(clips_dir):
+        clips = sorted(f for f in os.listdir(clips_dir) if f.lower().endswith((".webm", ".mp4")))
+    return jsonify({"ok": True, "clips": clips})
+
+
 @bp.route("/api/datasets/<name>/extract_frames", methods=["POST"])
 def api_extract_frames(name):
     try:
@@ -166,6 +210,18 @@ def api_extract_frames(name):
     except store.DatasetError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 404
     return jsonify({"ok": True, "frames_written": written})
+
+
+@bp.route("/api/datasets/<name>/import_images", methods=["POST"])
+def api_import_images(name):
+    """Copy images from a folder on disk into this dataset's labeling queue."""
+    data = request.get_json(silent=True) or {}
+    try:
+        store.load_meta(name)
+        count = store.import_images_from_folder(name, data.get("folder", ""))
+    except store.DatasetError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "imported": count})
 
 
 @bp.route("/api/datasets/<name>/frames/next")
